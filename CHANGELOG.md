@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0] - 2026-09-15
+
+### Added
+- **Automatic Language Detection**: Implemented `detect_language` to automatically identify text languages (Japanese, Korean, Cyrillic, Greek, Arabic, Hebrew, Chinese, French, English, German, Spanish, Italian). CLI `--lang` now defaults to `auto`.
+- **Japanese Language & Kanji Support**: Added Kyūjitai-to-Shinjitai translation (`KYUJITAI_MAP`), CJK multi-kanji compound decomposition, single-character Kanji fallback lookups, and support for SpaCy's `ja_core_news_sm` Japanese pipeline.
+- **Language Selector in Web UI**: Added a Language selection dropdown in `macroetym web` (Streamlit UI), default to "Automatic Detection".
+
+### Fixed
+- **Loanword Extraction Across Languages**: Fixed `target_langs` in `_fetch_word_etymologies` which previously hardcoded English exclusion (`src_lang not in ('en', 'eng')`), enabling foreign loanwords (e.g., Katakana loanwords in Japanese from English/French/Dutch) to be correctly extracted and classified.
+- **False Cognate Filtering**: Excluded Wiktionary false cognate links (`{{cog}}` and `{{false cognate}}`) from raw chain fallbacks, eliminating false Tamil/Dravidian attributions for native Japanese words like `いる`.
+- **Subfamily Protolanguage Resolution**: Fixed `_get_ultimate_etymology` to pop generic `ine-pro` (Proto-Indo-European) tags from chain ends so specific subfamilies (Germanic, Latinate, Sinitic, etc.) are returned.
+
 ## [0.4.0] - 2025-12-04
 
 ### Changed

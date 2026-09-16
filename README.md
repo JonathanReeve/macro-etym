@@ -67,7 +67,8 @@ Usage: macroetym [OPTIONS] FILENAMES...
 Options:
   --allstats           Get all etymological statistics about the file(s).
   --lang TEXT          Specify the language of the texts. Use ISO639-3 three-
-                       letter language code. Default is English.
+                       letter language code, or 'auto' for automatic detection.
+                       Default is 'auto'.
   --showfamilies TEXT  A comma-separated list of language families to show,
                        e.g. Latinate,Germanic
   --affixes            Don't ignore affixes. Default is to ignore them.

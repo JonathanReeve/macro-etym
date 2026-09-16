@@ -273,9 +273,10 @@ def create_etymology_database(input_file, limit=None):
                 else:
                     progress.update(task, advance=len(line.encode('utf-8')))
 
-    print("Kaikki data insertion complete. Creating index...")
-    # Create index
+    print("Kaikki data insertion complete. Creating indices...")
+    # Create indices for fast lookup
     c.execute("CREATE INDEX IF NOT EXISTS idx_word_lang ON words (word, lang)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_senses_word_id ON senses (word_id)")
     
     conn.commit()
     
@@ -292,7 +293,7 @@ def parse_etymology_templates(templates):
     chain = []
     
     # These are the templates that indicate a direct etymological link
-    relation_templates = {"inh", "bor", "der", "mer", "cognate"}
+    relation_templates = {"inh", "bor", "der", "mer", "cognate", "root", "clipping", "unc"}
 
     for template in templates:
         name = template.get("name", "")
@@ -300,9 +301,9 @@ def parse_etymology_templates(templates):
         
         # Check if the template name indicates an etymological relation
         if any(relation_type in name for relation_type in relation_templates):
-            # The language code is usually the first argument
-            lang_code = args.get("1")
-            if lang_code:
+            # In Wiktionary templates, arg 2 is the source language, arg 1 is target lang (entry lang)
+            lang_code = args.get("2") or args.get("1")
+            if lang_code and lang_code not in chain:
                 chain.append(lang_code)
 
     return " > ".join(chain)
