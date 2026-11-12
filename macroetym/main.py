@@ -261,32 +261,36 @@ class Analysis():
         'eng': 'Germanic', 'en': 'Germanic', 'enm': 'Germanic', 'ang': 'Germanic', 'ang-ang': 'Germanic', 'ang-ws': 'Germanic',
         'ang-mer': 'Germanic', 'ang-nor': 'Germanic', 'deu': 'Germanic', 'de': 'Germanic',
         'nld': 'Germanic', 'nl': 'Germanic', 'dum': 'Germanic', 'odt': 'Germanic', 'goh': 'Germanic',
-        'mhd': 'Germanic', 'nds': 'Germanic', 'osx': 'Germanic', 'non': 'Germanic', 'isl': 'Germanic',
+        'mhd': 'Germanic', 'gmh': 'Germanic', 'nds': 'Germanic', 'osx': 'Germanic', 'non': 'Germanic', 'isl': 'Germanic',
         'is': 'Germanic', 'fao': 'Germanic', 'fo': 'Germanic', 'nor': 'Germanic', 'no': 'Germanic',
         'nno': 'Germanic', 'nob': 'Germanic', 'swe': 'Germanic', 'sv': 'Germanic', 'dan': 'Germanic',
         'da': 'Germanic', 'got': 'Germanic', 'afr': 'Germanic', 'af': 'Germanic', 'fry': 'Germanic',
         'fy': 'Germanic', 'sco': 'Germanic', 'gsw': 'Germanic', 'bar': 'Germanic', 'gem-pro': 'Germanic',
         'gmw-pro': 'Germanic', 'gmq-pro': 'Germanic', 'gme-pro': 'Germanic', 'gem': 'Germanic',
+        'gmq': 'Germanic', 'gmw': 'Germanic', 'gme': 'Germanic',
         'yi': 'Germanic', 'yid': 'Germanic', 'Yiddish': 'Germanic', 'gml': 'Germanic', 'ofs': 'Germanic',
         'stq': 'Germanic', 'nds-de': 'Germanic', 'lb': 'Germanic', 'ltz': 'Germanic', 'lim': 'Germanic', 'li': 'Germanic',
         'English': 'Germanic', 'Middle English': 'Germanic', 'Old English': 'Germanic', 'German': 'Germanic',
-        'Low German': 'Germanic', 'Old Saxon': 'Germanic', 'Dutch': 'Germanic', 'Middle Dutch': 'Germanic',
+        'Middle High German': 'Germanic', 'Old High German': 'Germanic', 'Middle Low German': 'Germanic',
+        'North Germanic': 'Germanic', 'West Germanic': 'Germanic', 'East Germanic': 'Germanic',
+        'Low German': 'Germanic', 'Old Saxon': 'Germanic', 'Dutch': 'Germanic', 'Middle Dutch': 'Germanic', 'Old Dutch': 'Germanic',
         'Old Norse': 'Germanic', 'Icelandic': 'Germanic', 'Faroese': 'Germanic', 'Norwegian': 'Germanic',
         'Norwegian Bokmål': 'Germanic', 'Norwegian Nynorsk': 'Germanic', 'Swedish': 'Germanic',
-        'Danish': 'Germanic', 'Gothic': 'Germanic', 'Afrikaans': 'Germanic', 'Frisian': 'Germanic',
+        'Danish': 'Germanic', 'Gothic': 'Germanic', 'Afrikaans': 'Germanic', 'Frisian': 'Germanic', 'Old Frisian': 'Germanic',
         'Scots': 'Germanic', 'Pennsylvania German': 'Germanic', 'Luxembourgish': 'Germanic', 'Limburgish': 'Germanic',
 
         # Latinate / Romance
-        'fra': 'Latinate', 'fr': 'Latinate', 'fro': 'Latinate', 'frm': 'Latinate', 'ita': 'Latinate',
+        'fra': 'Latinate', 'fr': 'Latinate', 'fro': 'Latinate', 'frm': 'Latinate', 'fr-lou': 'Latinate', 'ita': 'Latinate',
         'it': 'Latinate', 'spa': 'Latinate', 'es': 'Latinate', 'por': 'Latinate', 'pt': 'Latinate',
         'pt-BR': 'Latinate', 'ron': 'Latinate', 'ro': 'Latinate', 'lat': 'Latinate', 'la': 'Latinate', 'xno': 'Latinate',
         'nrf': 'Latinate', 'pcd': 'Latinate', 'wa': 'Latinate', 'pro': 'Latinate', 'oc': 'Latinate',
         'cat': 'Latinate', 'ca': 'Latinate', 'ast': 'Latinate', 'glg': 'Latinate', 'gl': 'Latinate',
         'dlm': 'Latinate', 'osp': 'Latinate', 'opt': 'Latinate', 'itc-pro': 'Latinate', 'roa-opt': 'Latinate',
+        'roa': 'Latinate', 'itc': 'Latinate',
         'fro-nor': 'Latinate', 'itc-ola': 'Latinate', 'roa-oit': 'Latinate', 'la-lat': 'Latinate', 'la-med': 'Latinate', 'la-vul': 'Latinate', 'la-new': 'Latinate', 'la-ecc': 'Latinate',
         'LL.': 'Latinate', 'LL': 'Latinate', 'VL.': 'Latinate', 'VL': 'Latinate', 'ML.': 'Latinate', 'ML': 'Latinate', 'NL.': 'Latinate', 'NL': 'Latinate',
         'Latin': 'Latinate', 'Late Latin': 'Latinate', 'Vulgar Latin': 'Latinate', 'Medieval Latin': 'Latinate', 'New Latin': 'Latinate',
-        'French': 'Latinate', 'Old French': 'Latinate', 'Middle French': 'Latinate',
+        'French': 'Latinate', 'Old French': 'Latinate', 'Middle French': 'Latinate', 'Louisiana French': 'Latinate',
         'Anglo-Norman': 'Latinate', 'Norman': 'Latinate', 'Picard': 'Latinate', 'Walloon': 'Latinate',
         'Italian': 'Latinate', 'Spanish': 'Latinate', 'Old Spanish': 'Latinate', 'Portuguese': 'Latinate',
         'Old Portuguese': 'Latinate', 'Galician': 'Latinate', 'Catalan': 'Latinate', 'Occitan': 'Latinate',
@@ -347,9 +351,18 @@ class Analysis():
         'jpn': 'Japonic', 'ja': 'Japonic', 'ojp': 'Japonic', 'ryu': 'Japonic', 'jpx-pro': 'Japonic',
         'Japanese': 'Japonic', 'Old Japanese': 'Japonic',
 
-        # Indigenous American / Algic
+        # Indigenous American (Algic, Iroquoian, Muskogean, Uto-Aztecan, Quechuan, Tupian, Mayan, etc.)
         'alg': 'Indigenous American', 'alg-pro': 'Indigenous American', 'unm': 'Indigenous American', 'umu': 'Indigenous American',
         'chr': 'Indigenous American', 'tpw': 'Indigenous American', 'nah': 'Indigenous American', 'qu': 'Indigenous American', 'que': 'Indigenous American',
+        'cho': 'Indigenous American', 'mus': 'Indigenous American', 'iro': 'Indigenous American', 'nai-mus': 'Indigenous American',
+        'oj': 'Indigenous American', 'oji': 'Indigenous American', 'cre': 'Indigenous American', 'cr': 'Indigenous American',
+        'iku': 'Indigenous American', 'iu': 'Indigenous American', 'kal': 'Indigenous American', 'kl': 'Indigenous American',
+        'nav': 'Indigenous American', 'nv': 'Indigenous American', 'grn': 'Indigenous American', 'gn': 'Indigenous American',
+        'aym': 'Indigenous American', 'ay': 'Indigenous American', 'dak': 'Indigenous American', 'lkt': 'Indigenous American',
+        'moh': 'Indigenous American', 'one': 'Indigenous American', 'cic': 'Indigenous American', 'mic': 'Indigenous American',
+        'abe': 'Indigenous American', 'del': 'Indigenous American', 'pow': 'Indigenous American',
+        'Choctaw': 'Indigenous American', 'Cherokee': 'Indigenous American', 'Muskogean': 'Indigenous American',
+        'Iroquoian': 'Indigenous American', 'Algic': 'Indigenous American', 'Algonquian': 'Indigenous American',
 
         # Artificial / Constructed
         'art': 'Artificial Language', 'eo': 'Artificial Language', 'ia': 'Artificial Language',
@@ -448,9 +461,11 @@ class Analysis():
     }
 
     def __init__(self, text, lang='auto', conn=None, current=False, depth='medieval', grouping='subfamily', progress_callback=None, show_progress=True):
-        self.text = text
+        import re
+        # Surround em-dashes, en-dashes, horizontal bars, and double-hyphens with spaces so SpaCy tokenizes words on either side
+        self.text = re.sub(r'[ \t]*([—–―]+|--+)[ \t]*', r' \1 ', text) if isinstance(text, str) else text
         if not lang or lang == 'auto':
-            lang = detect_language(text)
+            lang = detect_language(self.text)
         self.lang = lang
         self.conn = conn
         self.c = self.conn.cursor()
@@ -581,9 +596,10 @@ class Analysis():
             return "Unclassified"
         custom_names = {
             'eng': 'English', 'en': 'English', 'enm': 'Middle English', 'ang': 'Old English',
-            'fra': 'French', 'fr': 'French', 'fro': 'Old French', 'frm': 'Middle French',
+            'fra': 'French', 'fr': 'French', 'fro': 'Old French', 'frm': 'Middle French', 'fr-lou': 'Louisiana French',
             'lat': 'Latin', 'la': 'Latin', 'LL.': 'Late Latin', 'LL': 'Late Latin', 'VL.': 'Vulgar Latin', 'VL': 'Vulgar Latin', 'ML.': 'Medieval Latin', 'ML': 'Medieval Latin',
-            'deu': 'German', 'de': 'German', 'goh': 'Old High German', 'mhd': 'Middle High German', 'nds': 'Low German', 'osx': 'Old Saxon',
+            'deu': 'German', 'de': 'German', 'goh': 'Old High German', 'mhd': 'Middle High German', 'gmh': 'Middle High German',
+            'nds': 'Low German', 'gml': 'Middle Low German', 'osx': 'Old Saxon', 'ofs': 'Old Frisian',
             'nld': 'Dutch', 'nl': 'Dutch', 'dum': 'Middle Dutch', 'odt': 'Old Dutch',
             'non': 'Old Norse', 'isl': 'Icelandic', 'is': 'Icelandic', 'fao': 'Faroese', 'fo': 'Faroese',
             'nor': 'Norwegian', 'no': 'Norwegian', 'nno': 'Norwegian Nynorsk', 'nob': 'Norwegian Bokmål',
@@ -595,7 +611,11 @@ class Analysis():
             'grk-pro': 'Proto-Hellenic', 'cel-pro': 'Proto-Celtic', 'sla-pro': 'Proto-Slavic',
             'sem-pro': 'Proto-Semitic', 'sit-pro': 'Proto-Sino-Tibetan', 'jpx-pro': 'Proto-Japonic',
             'cel-gau': 'Gaulish', 'xtg': 'Transalpine Gaulish', 'cel-bry-pro': 'Proto-Brythonic',
-            'gmw-pro': 'Proto-West Germanic', 'gmq-pro': 'Proto-Norse', 'gmq-osw': 'Old Swedish', 'gmq-oda': 'Old Danish',
+            'gmw-pro': 'Proto-West Germanic', 'gmq-pro': 'Proto-Norse', 'gme-pro': 'Proto-East Germanic',
+            'gmq': 'North Germanic', 'gmw': 'West Germanic', 'gme': 'East Germanic', 'gem': 'Germanic',
+            'gmq-osw': 'Old Swedish', 'gmq-oda': 'Old Danish',
+            'roa': 'Romance', 'itc': 'Italic', 'cel': 'Celtic', 'sla': 'Slavic', 'bat': 'Baltic', 'bsl': 'Balto-Slavic',
+            'grk': 'Hellenic', 'iir': 'Indo-Iranian', 'ira': 'Iranian', 'inc': 'Indo-Aryan', 'sem': 'Semitic', 'afa': 'Afroasiatic',
             'roa-opt': 'Old Portuguese', 'roa-ole': 'Old Leonese', 'roa-oit': 'Old Italian', 'itc-ola': 'Old Latin',
             'fro-nor': 'Old Norman', 'la-lat': 'Late Latin', 'urj-fin-pro': 'Proto-Finnic', 'urj-pro': 'Proto-Uralic',
             'trk-pro': 'Proto-Turkic', 'poz-pro': 'Proto-Malayo-Polynesian', 'poz-pol-pro': 'Proto-Polynesian',
@@ -603,14 +623,21 @@ class Analysis():
             'ira-pro': 'Proto-Iranian', 'inc-pro': 'Proto-Indo-Aryan', 'phi-pro': 'Proto-Philippine',
             'xno': 'Anglo-Norman', 'nrf': 'Norman', 'pcd': 'Picard', 'wa': 'Walloon', 'pro': 'Old Provençal', 'oc': 'Occitan',
             'ang-ang': 'Old English', 'ang-ws': 'Old English', 'ang-mer': 'Old English', 'ang-nor': 'Old English',
-            'alg': 'Algic', 'alg-pro': 'Proto-Algic', 'fa-cls': 'Classical Persian', 'inc': 'Indo-Aryan',
-            'gem': 'Germanic', 'yi': 'Yiddish', 'yid': 'Yiddish', 'chr': 'Cherokee', 'unm': 'Unami', 'umu': 'Munsee',
+            'alg': 'Algic', 'alg-pro': 'Proto-Algic', 'fa-cls': 'Classical Persian',
+            'yi': 'Yiddish', 'yid': 'Yiddish', 'chr': 'Cherokee', 'cho': 'Choctaw', 'mus': 'Creek (Muscogee)',
+            'iro': 'Iroquoian', 'nai-mus': 'Muskogean', 'unm': 'Unami', 'umu': 'Munsee',
             'frk': 'Frankish', 'tpw': 'Old Tupi', 'pt-BR': 'Brazilian Portuguese',
         }
         if iso_code in custom_names:
             return custom_names[iso_code]
         if iso_code in self.pycountry_cache:
             return self.pycountry_cache[iso_code]["name"]
+        if iso_code in self.glottolog_cache and self.glottolog_cache[iso_code].get("name"):
+            return self.glottolog_cache[iso_code]["name"]
+        if iso_code in self.iso_to_glottocodes_list:
+            gc = self.iso_to_glottocodes_list[iso_code][0]
+            if gc in self.glottolog_cache and self.glottolog_cache[gc].get("name"):
+                return self.glottolog_cache[gc]["name"]
         return iso_code
 
     KYUJITAI_MAP = {
@@ -830,7 +857,7 @@ class Analysis():
                                         if lcode and lcode not in target_langs and not lcode.startswith(':') and len(lcode) <= 7 and lcode.replace('-', '').isalnum():
                                             if lcode not in tmpl_chain_steps:
                                                 tmpl_chain_steps.append(lcode)
-                            elif any(rel == name for rel in ('inh', 'inherited', 'der', 'derived', 'bor', 'borrowed', 'lbor', 'obor', 'ubor', 'dercat', 'inhcat', 'borcat')):
+                            elif any(rel == name for rel in ('inh', 'inherited', 'der', 'derived', 'bor', 'borrowed', 'lbor', 'obor', 'ubor')):
                                 src_lang = args.get('2')
                                 term = args.get('3')
                                 if src_lang and src_lang not in target_langs and not src_lang.startswith(':') and ':' not in src_lang and '<' not in src_lang:
@@ -957,15 +984,21 @@ class Analysis():
 
         def process_chain(chain):
             steps = [s for s in chain.split(' > ') if s]
-            # Remove leading PIE root tag if followed by concrete historical stages
-            while len(steps) > 1 and steps[0] in ('ine-pro', 'Proto-Indo-European'):
-                steps.pop(0)
-            while len(steps) > 1 and steps[-1] in ('ine-pro', 'Proto-Indo-European'):
-                steps.pop()
+            # Remove PIE root tags anywhere in the chain for non-deep horizons
+            non_pie = [s for s in steps if s not in ('ine-pro', 'Proto-Indo-European')]
+            if non_pie:
+                steps = non_pie
 
             if self.depth == 'medieval':
-                # Strip pre-medieval Germanic proto-languages (gmw-pro, gem-pro, gmq-pro) when a medieval stage precedes them
-                while len(steps) > 1 and steps[-1] in self.PRE_MEDIEVAL_GERMANIC:
+                # Strip pre-medieval proto-languages (gmw-pro, gem-pro, gmq-pro, itc-pro, etc.)
+                pre_medieval_protos = self.PRE_MEDIEVAL_GERMANIC | {'itc-pro', 'cel-pro', 'grk-pro', 'sla-pro', 'ine-pro'}
+                non_proto = [s for s in steps if s not in pre_medieval_protos]
+                if non_proto:
+                    steps = non_proto
+                elif self.lang in ('eng', 'en') and any(s in self.PRE_MEDIEVAL_GERMANIC for s in steps):
+                    steps = ['ang']
+                # Also strip trailing generic branch codes (gem, gmq, gmw, gme) when preceded by a concrete medieval stage
+                while len(steps) > 1 and steps[-1] in ('gem', 'gmq', 'gmw', 'gme'):
                     steps.pop()
 
             # For English/non-Romance text, if the chain passes through a Romance language:
@@ -1001,6 +1034,20 @@ class Analysis():
                 return proc
 
         return primary_processed
+
+    def _resolve_branch_subfamily(self, chain_str, ultimate_lang):
+        """
+        Determines the Indo-European branch / subfamily for phylogenetic hierarchy even if
+        ultimate_lang is 'ine-pro' (e.g. in 'deep' mode), by inspecting intermediate stages in chain_str.
+        """
+        subfam = self._get_subfamily(ultimate_lang)
+        if subfam in ('Indo-European', 'Proto-Language') and chain_str and ' > ' in chain_str:
+            steps = [s for s in chain_str.split(' > ') if s and s not in ('ine-pro', 'Proto-Indo-European')]
+            for step in reversed(steps):
+                cand_sf = self._get_subfamily(step)
+                if cand_sf not in ('Indo-European', 'Proto-Language', 'Unclassified'):
+                    return cand_sf
+        return subfam
 
     def _analyze(self):
         full_lang_name = self._get_language_name(self.lang)
@@ -1049,12 +1096,14 @@ class Analysis():
                             ultimate_lang = ultimate_chain.split(' > ')[-1]
                             family_path = self._get_family(ultimate_lang)
                             subfamily = self._get_subfamily(ultimate_lang)
+                            branch_subfamily = self._resolve_branch_subfamily(ultimate_chain, ultimate_lang)
                             top_fam = self._get_top_family(ultimate_lang)
                             resolved_unique[(w, pos)] = {
                                 'chain': ultimate_chain,
                                 'ultimate_lang': ultimate_lang,
                                 'path': family_path,
                                 'subfamily': subfamily,
+                                'branch_subfamily': branch_subfamily,
                                 'top_family': top_fam,
                                 'etymology_text': self.etym_text_map.get((w, pos)) or self.etym_text_map.get(w)
                             }
@@ -1076,12 +1125,14 @@ class Analysis():
                         ultimate_lang = ultimate_chain.split(' > ')[-1]
                         family_path = self._get_family(ultimate_lang)
                         subfamily = self._get_subfamily(ultimate_lang)
+                        branch_subfamily = self._resolve_branch_subfamily(ultimate_chain, ultimate_lang)
                         top_fam = self._get_top_family(ultimate_lang)
                         resolved_unique[(w, pos)] = {
                             'chain': ultimate_chain,
                             'ultimate_lang': ultimate_lang,
                             'path': family_path,
                             'subfamily': subfamily,
+                            'branch_subfamily': branch_subfamily,
                             'top_family': top_fam,
                             'etymology_text': self.etym_text_map.get((w, pos)) or self.etym_text_map.get(w)
                         }
@@ -1110,7 +1161,10 @@ class Analysis():
                 self.ultimate_etymologies[token.i] = info['chain']
                 self.etymology_texts[token.i] = info.get('etymology_text')
                 self.language_counts.update([info['ultimate_lang']])
-                self.family_paths.append(info)
+                token_info = dict(info)
+                token_info['word'] = token.text
+                token_info['lemma'] = clean_lemma
+                self.family_paths.append(token_info)
 
         if self.progress_callback:
             self.progress_callback(100, 100, "Analysis complete.")
@@ -1152,7 +1206,7 @@ class Analysis():
             'Turkic': 'Turkic',
             'Austronesian': 'Austronesian',
             'Dravidian': 'Dravidian',
-            'Indigenous American': 'Algic',
+            'Indigenous American': 'Indigenous American',
             'Artificial Language': 'Artificial Language'
         }
         if subfam in phylum_map:
@@ -1272,6 +1326,33 @@ class Analysis():
             ("Austronesian", "Austronesian"),
             ("Dravidian", "Dravidian"),
             ("Afroasiatic", "Afroasiatic"),
+            ("Algic", "Indigenous American"),
+            ("Algonquian", "Indigenous American"),
+            ("Iroquoian", "Indigenous American"),
+            ("Muskogean", "Indigenous American"),
+            ("Siouan", "Indigenous American"),
+            ("Uto-Aztecan", "Indigenous American"),
+            ("Mayan", "Indigenous American"),
+            ("Quechuan", "Indigenous American"),
+            ("Aymaran", "Indigenous American"),
+            ("Tupian", "Indigenous American"),
+            ("Eskimo-Aleut", "Indigenous American"),
+            ("Athabaskan", "Indigenous American"),
+            ("Na-Dene", "Indigenous American"),
+            ("Salishan", "Indigenous American"),
+            ("Wakashan", "Indigenous American"),
+            ("Caddoan", "Indigenous American"),
+            ("Kiowa-Tanoan", "Indigenous American"),
+            ("Otomanguean", "Indigenous American"),
+            ("Mixe-Zoque", "Indigenous American"),
+            ("Totonacan", "Indigenous American"),
+            ("Chibchan", "Indigenous American"),
+            ("Cariban", "Indigenous American"),
+            ("Arawakan", "Indigenous American"),
+            ("Maipurean", "Indigenous American"),
+            ("Tucanoan", "Indigenous American"),
+            ("Pano-Tacanan", "Indigenous American"),
+            ("Araucanian", "Indigenous American"),
         ]
 
         for item in family_path:
@@ -1296,9 +1377,11 @@ class Analysis():
         for fp in self.family_paths:
             path_list = fp['path']
             row_dict = {
-                'subfamily': fp['subfamily'],
+                'subfamily': fp.get('branch_subfamily', fp['subfamily']),
                 'top_family': fp['top_family'],
-                'ultimate_lang': fp['ultimate_lang']
+                'ultimate_lang': fp['ultimate_lang'],
+                'word': fp.get('word', ''),
+                'lemma': fp.get('lemma', ''),
             }
             for i in range(max_len):
                 row_dict[f'level_{i}'] = path_list[i] if i < len(path_list) else None
@@ -1449,32 +1532,39 @@ class Analysis():
             return f'<span>{html_lib.escape(text)}</span>'
 
     @classmethod
-    def wrap_annotated_html_document(cls, body_html, title="Annotated Text", default_clean_view=True, show_toolbar=True):
+    def wrap_annotated_html_document(cls, body_html, title="Annotated Text", default_clean_view=True, show_toolbar=True, show_legend=None, legend_items_list=None):
         import html as html_lib
+        if show_legend is None:
+            show_legend = True
         body_class = "clean-reading-view" if default_clean_view else ""
         verbose_checked = "" if default_clean_view else "checked"
         toolbar_html = ""
-        if show_toolbar:
-            legend_items = []
-            for fam, col in [
-                ("Germanic", cls.FAMILY_COLORS["Germanic"]),
-                ("Latinate / Romance", cls.FAMILY_COLORS["Latinate"]),
-                ("Hellenic", cls.FAMILY_COLORS["Hellenic"]),
-                ("Celtic", cls.FAMILY_COLORS["Celtic"]),
-                ("Semitic", cls.FAMILY_COLORS["Semitic"]),
-                ("Unclassified", cls.FAMILY_COLORS["Unclassified"]),
-            ]:
-                legend_items.append(
-                    f'<span class="legend-item"><span class="legend-dot" style="background:{col};"></span>{html_lib.escape(fam)}</span>'
-                )
-            legend_html = "".join(legend_items)
-            toolbar_html = f"""
-<div class="etym-toolbar">
-  <label class="etym-switch-label" title="When unchecked (default), shows the Clean Reading View with color-coded words and hover tooltips. Check to show explicit language family badges next to every word.">
+        if show_toolbar or show_legend:
+            if legend_items_list is None:
+                legend_items_list = [
+                    ("Germanic", cls.FAMILY_COLORS["Germanic"]),
+                    ("Latinate / Romance", cls.FAMILY_COLORS["Latinate"]),
+                    ("Hellenic", cls.FAMILY_COLORS["Hellenic"]),
+                    ("Celtic", cls.FAMILY_COLORS["Celtic"]),
+                    ("Semitic", cls.FAMILY_COLORS["Semitic"]),
+                    ("Unclassified", cls.FAMILY_COLORS["Unclassified"]),
+                ]
+            legend_spans = [
+                f'<span class="legend-item"><span class="legend-dot" style="background:{col};"></span>{html_lib.escape(label)}</span>'
+                for label, col in legend_items_list
+            ]
+            legend_html = f'<div class="etym-legend"><strong>Color Key:</strong> {"".join(legend_spans)}</div>' if show_legend else ""
+            toggle_html = ""
+            if show_toolbar:
+                toggle_html = f"""
+  <label class="etym-switch-label" title="When off (default), shows the Clean Reading View with color-coded words and hover tooltips. Turn on to show explicit language/family badges next to every word.">
     <input type="checkbox" id="verboseViewToggle" {verbose_checked} onchange="document.body.classList.toggle('clean-reading-view', !this.checked)">
+    <span class="etym-switch-slider"></span>
     <span><strong>Annotation Display: Verbose</strong></span>
-  </label>
-  <div class="etym-legend">{legend_html}</div>
+  </label>"""
+            toolbar_html = f"""
+<div class="etym-toolbar">{toggle_html}
+  {legend_html}
 </div>"""
 
         return f"""<!DOCTYPE html>
@@ -1486,10 +1576,14 @@ class Analysis():
 body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; font-size: 1.04em; color: #212529; background: transparent; margin: 0; padding: 10px; }}
 .etym-toolbar {{ position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(4px); border-bottom: 1px solid #e5e7eb; padding: 8px 12px; margin: -10px -10px 12px -10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.88em; }}
 .etym-switch-label {{ cursor: pointer; display: inline-flex; align-items: center; gap: 8px; user-select: none; color: #1f2937; }}
-.etym-switch-label input {{ cursor: pointer; width: 16px; height: 16px; accent-color: #1f77b4; }}
-.etym-legend {{ display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.9em; color: #4b5563; }}
-.legend-item {{ display: inline-flex; align-items: center; gap: 4px; }}
-.legend-dot {{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }}
+.etym-switch-label input {{ display: none; }}
+.etym-switch-slider {{ width: 34px; height: 19px; background-color: #cbd5e1; border-radius: 999px; position: relative; transition: background-color 0.2s; display: inline-block; }}
+.etym-switch-slider::after {{ content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; background: white; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }}
+.etym-switch-label input:checked + .etym-switch-slider {{ background-color: #1f77b4; }}
+.etym-switch-label input:checked + .etym-switch-slider::after {{ transform: translateX(15px); }}
+.etym-legend {{ display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.9em; color: #374151; }}
+.legend-item {{ display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }}
+.legend-dot {{ width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex-shrink: 0; }}
 .etym-details {{ display: inline-block; border-radius: 5px; padding: 2px 6px; margin: 2px 1px; border: 1px solid rgba(0,0,0,0.15); background: #ffffff; transition: all 0.15s ease; vertical-align: baseline; }}
 .etym-details[open] {{ display: block !important; margin: 10px 0 !important; padding: 6px 10px !important; background: #ffffff !important; border: 1px solid var(--etym-color, #ccc) !important; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }}
 .etym-summary {{ cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; user-select: none; list-style: none; }}
@@ -1510,12 +1604,16 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
 </body>
 </html>"""
 
-    def render_annotated_html(self, tokens=None, title="Annotated Text", default_clean_view=True, show_toolbar=True):
+    def render_annotated_html(self, tokens=None, title="Annotated Text", default_clean_view=True, show_toolbar=True, show_legend=True):
         """
         Renders the full document (or a slice of tokens) as a standalone HTML string with expandable etymology cards.
         """
         target_tokens = tokens if tokens is not None else self.doc
         html_parts = []
+        cat_counts = Counter()
+        color_for_cat = {}
+        has_unclassified = False
+
         for token in target_tokens:
             if token.is_space:
                 if '\n' in token.text:
@@ -1523,17 +1621,39 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
                 else:
                     html_parts.append(' ')
                 continue
+            chain_raw = self.ultimate_etymologies.get(token.i)
+            if chain_raw:
+                ult = chain_raw.split(' > ')[-1]
+                sf = self._get_subfamily(ult)
+                if self.grouping == 'language':
+                    lbl = self._get_language_name(ult)
+                elif self.grouping == 'top':
+                    lbl = self._get_top_family(ult)
+                else:
+                    lbl = sf
+                cat_counts[lbl] += 1
+                color_for_cat[lbl] = self.get_category_color(lbl, fallback_subfamily=sf)
+            elif self.is_word_token(token):
+                has_unclassified = True
+
             html_parts.append(self.render_token_card_html(token))
             if token.whitespace_:
                 if '\n' in token.whitespace_:
                     html_parts.append('<br><br>')
                 else:
                     html_parts.append(token.whitespace_)
+
+        legend_items_list = [(lbl, color_for_cat[lbl]) for lbl, _ in cat_counts.most_common(10)]
+        if has_unclassified:
+            legend_items_list.append(("Unclassified", self.FAMILY_COLORS.get("Unclassified", "#9ca3af")))
+
         return self.wrap_annotated_html_document(
             "".join(html_parts),
             title=title,
             default_clean_view=default_clean_view,
-            show_toolbar=show_toolbar
+            show_toolbar=show_toolbar,
+            show_legend=show_legend,
+            legend_items_list=legend_items_list if legend_items_list else None
         )
 
     def get_latinate_passage_extremes(self, min_words=25):

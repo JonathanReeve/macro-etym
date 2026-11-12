@@ -77,3 +77,30 @@ def test_etymological_depths():
     res_modern = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'modern', '--grouping', 'language'])
     assert res_modern.exit_code == 0
     assert 'Middle English' in res_modern.output
+    assert 'Proto-Indo-European' not in res_med_lang.output
+    assert 'Proto-West Germanic' not in res_med_lang.output
+    assert 'gmq' not in res_med_lang.output
+
+def test_em_dashes_and_indigenous_american():
+    import sqlite3
+    from pathlib import Path
+    from macroetym.main import Analysis
+    db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    a = Analysis("In Tennessee—where bayous–and fields—are right.", lang="eng", conn=conn, depth="medieval", show_progress=False)
+    conn.close()
+    words_resolved = {
+        tok.text: (
+            a._get_language_name(a.ultimate_etymologies[i].split(' > ')[-1]),
+            a._get_subfamily(a.ultimate_etymologies[i].split(' > ')[-1]),
+            a._get_top_family(a.ultimate_etymologies[i].split(' > ')[-1])
+        )
+        for i, tok in enumerate(a.doc) if i in a.ultimate_etymologies
+    }
+    assert words_resolved["Tennessee"] == ("Cherokee", "Indigenous American", "Indigenous American")
+    assert words_resolved["bayous"] == ("Choctaw", "Indigenous American", "Indigenous American")
+    assert words_resolved["fields"][0] == "Old English"
+    assert words_resolved["are"][0] == "Old English"
+    assert words_resolved["right"][0] == "Old English"
+    fstats = a.get_family_stats()
+    assert "Indo-European" not in fstats["subfamily"].tolist()
