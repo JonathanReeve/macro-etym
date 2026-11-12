@@ -59,6 +59,24 @@ To handle ambiguous etymologies, the core analysis logic will be upgraded to per
 
 This upgrade will make the tool dramatically more accurate and capable of handling the complexities of natural language.
 
+### 5. Todo List (Current Sprint)
+
+- [x] **CLI Feature Parity with Web Interface**:
+  - [x] Support more granular language etymology outputs in the CLI (e.g., top families, macro subfamilies, and specific origin languages / full chains, `--allstats` or `--granularity`).
+  - [x] Support text division modes in the CLI (`--divide` by chapter or 500-word window) and truncation options (`--truncate` to `2000` (default), `chapter`, or `none`).
+  - [x] Support preloaded Standard Ebooks / `texts/` directory in the CLI.
+  - [x] Add HTML output option (`--html`) to generate an interactive, machine-readable and browser-readable annotated text edition from the CLI (sharing the web UI's HTML annotation generator).
+- [x] **Text Truncation Option (Web & CLI)**:
+  - [x] Add a Truncation option with choices: `Truncate to first 2000 words` (default), `Truncate to first chapter`, and `Don't truncate`.
+- [x] **Passage Extremes (Web Interface & CLI)**:
+  - [x] Identify and display the passages (1–2 paragraphs, at least 2 sentences) with the **most Latinate** and **least Latinate** words, rendered with interactive etymological annotations.
+- [x] **Interactive Bar Chart Selection (Web Interface)**:
+  - [x] When divided by chapter or 500-word window, allow clicking a bar in the Plotly bar chart to view that specific chapter or passage annotated below.
+- [x] **Unclassified & Uncommon Language Families Inspector (Web Interface & CLI)**:
+  - [x] Display a section listing all unclassified words and words from uncommon language families (e.g., Kartvelian, Celtic, Semitic, Hellenic, Indigenous American, etc.) using the expandable interactive annotation cards for inspection and debugging.
+- [x] **Etymology Resolution Bug Fixes**:
+  - [x] Fix `"an"` (and similar core English function words/homographs like `"a"`, `"I"`, `"as"`, `"me"`, `"or"`, `"do"`, `"see"`, `"so"`, `"must"`) being misclassified (e.g., `"an"` classified as Kartvelian/Georgian because `enm`/`ang` were stripped as internal stages and a rare Georgian loan homograph sense was chosen instead, or Romance homographs overriding core Germanic inherited chains).
+
 
 # Building and Running
 
@@ -94,7 +112,7 @@ Once installed, you can use the `macroetym` command to analyze text files.
     ```
 
 *   **Output as CSV:**
-    ```bash
+   ```bash
     macroetym --csv your_text_file.txt
     ```
 
