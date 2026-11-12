@@ -144,10 +144,13 @@ def cli():
 class Analysis():
     FAMILY_COLORS = {
         "Germanic": "#1f77b4",     # Muted blue
+        "English (Old/Middle)": "#1f77b4", # Muted blue (Medieval Granular)
+        "Old Norse": "#17becf",    # Cyan-blue (Medieval Granular)
+        "Dutch / Low German": "#4e79a7", # Slate blue
         "Latinate": "#ff7f0e",     # Safety orange
         "Italic": "#ff7f0e",       # Safety orange
-        "French": "#e6550d",       # Deep orange-red (Medium 2 French-mediated)
-        "Latin": "#fd8d3c",        # Warm amber-orange (Medium 2 direct Latin)
+        "French": "#e6550d",       # Deep orange-red (Medieval Granular French-mediated)
+        "Latin": "#fd8d3c",        # Warm amber-orange (Medieval Granular direct Latin)
         "Other Romance": "#fdae6b",# Light orange (Italian/Spanish/Portuguese)
         "Indo-Aryan": "#2ca02c",   # Cooked asparagus green
         "Iranian": "#d62728",      # Brick red
@@ -162,6 +165,37 @@ class Analysis():
         "Proto-Language": "#7f7f7f", # Middle gray
         "Unclassified": "#9ca3af", # Neutral gray
     }
+    # Historical date ranges (First_Year, Last_Year) from Glottolog-CLDF & ISO 639-3 historical linguistic periods
+    HISTORICAL_PERIODS = {
+        # Modern (1500 CE - present)
+        'eng': (1500, 2026), 'en': (1500, 2026), 'fra': (1600, 2026), 'fr': (1600, 2026),
+        'deu': (1500, 2026), 'de': (1500, 2026), 'spa': (1500, 2026), 'es': (1500, 2026),
+        'ita': (1500, 2026), 'it': (1500, 2026), 'por': (1500, 2026), 'pt': (1500, 2026), 'pt-BR': (1500, 2026),
+        'nld': (1500, 2026), 'nl': (1500, 2026), 'jpn': (1600, 2026), 'ja': (1600, 2026),
+        # Late Medieval / Middle Stages (ca. 1100 - 1500 CE)
+        'enm': (1100, 1500), 'frm': (1400, 1600), 'mhd': (1050, 1500), 'gmh': (1050, 1500),
+        'dum': (1150, 1500), 'gml': (1100, 1600), 'mga': (900, 1200),
+        # Early / High Medieval Stages (ca. 450 - 1350 CE)
+        'ang': (450, 1100), 'ang-ws': (450, 1100), 'ang-ang': (450, 1100), 'ang-mer': (450, 1100), 'ang-nor': (450, 1100),
+        'fro': (842, 1400), 'xno': (1066, 1400), 'fro-nor': (842, 1400), 'pro': (900, 1500),
+        'non': (800, 1350), 'goh': (750, 1050), 'osx': (800, 1100), 'ofs': (800, 1500), 'odt': (500, 1150),
+        'frk': (400, 800), 'osp': (1000, 1500), 'roa-opt': (800, 1500), 'opt': (800, 1500), 'roa-oit': (900, 1400),
+        'sga': (600, 900), 'orv': (1000, 1400), 'chu': (850, 1100), 'ltc': (600, 1000), 'ojp': (700, 800),
+        'ML.': (500, 1500), 'ML': (500, 1500), 'la-med': (500, 1500), 'gkm': (600, 1453),
+        # Classical Antiquity & Late Antiquity (ca. 800 BCE - 600 CE)
+        'lat': (-100, 600), 'la': (-100, 600), 'LL.': (200, 600), 'LL': (200, 600), 'la-lat': (200, 600),
+        'VL.': (200, 800), 'VL': (200, 800), 'la-vul': (200, 800), 'itc-ola': (-700, -100),
+        'grc': (-800, 600), 'san': (-1500, -500), 'sa': (-1500, -500), 'heb': (-1000, 200), 'he': (-1000, 200), 'hbo': (-1000, 200),
+        'got': (300, 600), 'peo': (-600, -300), 'ave': (-1000, -400), 'ae': (-1000, -400), 'och': (-1250, 200),
+        # Prehistoric / Proto-Subfamilies (ca. 1500 BCE - 450 CE)
+        'gmw-pro': (-200, 450), 'gmq-pro': (1, 700), 'gem-pro': (-500, 200),
+        'itc-pro': (-1500, -700), 'cel-pro': (-1200, -400), 'grk-pro': (-2000, -1400),
+        'sla-pro': (-500, 600), 'bat-pro': (-1000, -500), 'ira-pro': (-1500, -800), 'inc-pro': (-1800, -1200), 'iir-pro': (-2200, -1800),
+        # Deep Prehistory (ca. 4500 BCE - 2500 BCE)
+        'ine-pro': (-4500, -2500), 'sem-pro': (-3800, -2500), 'urj-pro': (-4000, -2000),
+    }
+    # Pre-medieval ancestor stages that predated Old English (ca. 450 CE) and Old French (ca. 842 CE)
+    PRE_MEDIEVAL_GERMANIC = {'gmw-pro', 'gem-pro', 'gmq-pro', 'gme-pro'}
     GALLO_ROMANCE_LANGS = {
         'fra', 'fr', 'fro', 'frm', 'xno', 'nrf', 'pcd', 'wa', 'pro', 'oc', 'fro-nor',
         'French', 'Old French', 'Middle French', 'Anglo-Norman', 'Norman', 'Picard', 'Walloon',
@@ -172,6 +206,8 @@ class Analysis():
         'LL.', 'LL', 'VL.', 'VL', 'ML.', 'ML', 'NL.', 'NL',
         'Latin', 'Late Latin', 'Vulgar Latin', 'Medieval Latin', 'New Latin', 'Old Latin', 'Proto-Italic'
     }
+    ANGLIC_LANGS = {'eng', 'en', 'enm', 'ang', 'ang-ws', 'ang-ang', 'ang-mer', 'ang-nor', 'sco', 'English', 'Middle English', 'Old English', 'Scots'}
+    NORSE_LANGS = {'non', 'gmq-osw', 'gmq-oda', 'isl', 'is', 'fao', 'fo', 'nor', 'no', 'nno', 'nob', 'swe', 'sv', 'dan', 'da', 'Old Norse', 'Icelandic', 'Norwegian', 'Swedish', 'Danish'}
     DESIRED_SUBFAMILIES = {"Germanic", "Latinate", "Italic", "French", "Latin", "Other Romance", "Indo-Aryan", "Iranian", "Hellenic", "Celtic", "Balto-Slavic", "Semitic", "Sinitic", "Japonic", "Uralic", "Turkic", "Austronesian", "Dravidian", "Afroasiatic"}
     MANUAL_SUBFAMILY_MAP = {
         # Germanic
@@ -393,20 +429,82 @@ class Analysis():
         self._analyze()
 
     def _load_glottolog_cache(self):
-        self.c.execute("SELECT id, name, family, iso639p3code, family_path FROM glottolog")
-        for row in self.c.fetchall():
+        try:
+            self.c.execute("SELECT id, name, family, iso639p3code, family_path, first_year, last_year FROM glottolog")
+            rows = self.c.fetchall()
+            has_years = True
+        except sqlite3.OperationalError:
+            self.c.execute("SELECT id, name, family, iso639p3code, family_path FROM glottolog")
+            rows = self.c.fetchall()
+            has_years = False
+
+        for row in rows:
             glottocode_id = row[0]
             name = row[1]
             family_id = row[2]
             iso639p3code = row[3]
             family_path = row[4]
+            first_year = row[5] if has_years else None
+            last_year = row[6] if has_years else None
 
-            self.glottolog_cache[glottocode_id] = {"name": name, "family_id": family_id, "iso639p3code": iso639p3code, "family_path": family_path}
+            self.glottolog_cache[glottocode_id] = {
+                "name": name,
+                "family_id": family_id,
+                "iso639p3code": iso639p3code,
+                "family_path": family_path,
+                "first_year": first_year,
+                "last_year": last_year,
+            }
 
             if iso639p3code:
                 if iso639p3code not in self.iso_to_glottocodes_list:
                     self.iso_to_glottocodes_list[iso639p3code] = []
                 self.iso_to_glottocodes_list[iso639p3code].append(glottocode_id)
+
+    def get_language_years(self, lang_code):
+        """
+        Returns (first_year, last_year) in CE/BCE for a language code using Glottolog-CLDF
+        documentation dates and standard ISO 639-3 historical period ranges.
+        """
+        if not lang_code:
+            return None
+        if lang_code in self.HISTORICAL_PERIODS:
+            return self.HISTORICAL_PERIODS[lang_code]
+        # Check Glottolog cache
+        if lang_code in self.glottolog_cache:
+            info = self.glottolog_cache[lang_code]
+            if info.get("first_year") is not None or info.get("last_year") is not None:
+                return (info.get("first_year"), info.get("last_year"))
+        iso3 = lang_code
+        if lang_code in self.pycountry_cache and self.pycountry_cache[lang_code].get("alpha_3"):
+            iso3 = self.pycountry_cache[lang_code]["alpha_3"]
+        if iso3 in self.HISTORICAL_PERIODS:
+            return self.HISTORICAL_PERIODS[iso3]
+        if iso3 in self.iso_to_glottocodes_list:
+            for gc in self.iso_to_glottocodes_list[iso3]:
+                info = self.glottolog_cache.get(gc, {})
+                if info.get("first_year") is not None or info.get("last_year") is not None:
+                    return (info.get("first_year"), info.get("last_year"))
+        return None
+
+    def format_language_years(self, lang_code):
+        yrs = self.get_language_years(lang_code)
+        if not yrs:
+            return ""
+        y1, y2 = yrs
+        def fmt_y(y):
+            if y is None:
+                return "?"
+            if y >= 2020:
+                return "present"
+            return f"{abs(y)} BCE" if y < 0 else f"{y} CE"
+        if y1 is not None and y2 is not None:
+            return f"ca. {fmt_y(y1)}–{fmt_y(y2)}"
+        elif y2 is not None:
+            return f"until {fmt_y(y2)}"
+        elif y1 is not None:
+            return f"from {fmt_y(y1)}"
+        return ""
 
     def _load_pycountry_cache(self):
         self.c.execute("SELECT alpha_2, alpha_3, name FROM pycountry_languages")
@@ -764,21 +862,26 @@ class Analysis():
     def _get_ultimate_etymology(self, chains):
         """
         Given a list of etymology chains, find the best one according to self.depth:
-        - 'shallow' (Shallow / Modern): stops at the first immediate parent stage (e.g. Middle English `enm`),
-          without tracing further to Old French or Old English.
-        - 'medium' (Medium / Medieval, default): stops at Romance/Latin stages for non-Romance texts and strips PIE,
-          preserving the classic Germanic vs. Latinate macro-etymological distinction.
-        - 'medium2' (Medium 2 / Romance Granularity): stops at the first Romance stage (e.g. Old French/Anglo-Norman)
-          if French-mediated, or Latin if borrowed directly from Latin, so French and Latin can be distinguished.
-        - 'deep' (Deep / Antiquity): traces all the way to the deepest ancestor (e.g. Proto-Indo-European `ine-pro`,
-          Sanskrit, etc.) without stripping PIE or stopping at Romance stages.
+        - 'shallow' (Late Medieval / Early Modern, ca. 1100–1500 CE): stops at the first immediate parent stage
+          (e.g. Middle English `enm`, ca. 1100–1500 CE), without tracing further to Old French or Old English.
+        - 'medium' (Medieval Grouped, ca. 450–1350 CE, default): stops at the Medieval horizon:
+          Old English (`ang`, ca. 450–1100 CE) / Old Norse (`non`, ca. 800–1350 CE) without continuing into
+          pre-medieval Proto-West Germanic (`gmw-pro`) or Proto-Germanic (`gem-pro`), and stops at Old French
+          (`fro`, ca. 842–1400 CE) if French-mediated or Latin (`la`) if borrowed directly from Latin.
+          Groups into Germanic vs. Latinate.
+        - 'medium2' (Medieval Granular, ca. 450–1350 CE): uses the exact same Medieval horizon (stopping at
+          Old English, Old French, Old Norse, or direct Latin) and preserves French, Latin, and English (Old/Middle)
+          as distinct categories.
+        - 'classical' (Classical Antiquity, ca. 500 BCE–500 CE): traces Old English back to Proto-Germanic (`gem-pro`,
+          ca. 500 BCE) and Old French back to Classical Latin (`la`, ca. 100 BCE–100 CE), stopping before Proto-Indo-European.
+        - 'deep' (Deep Prehistory / Proto-World, ca. 3500 BCE): traces all the way to the deepest reconstructed ancestor
+          (e.g. Proto-Indo-European `ine-pro`, Sanskrit, etc.).
         """
         if not chains:
             return None
 
         if self.depth == 'shallow':
             steps = [s for s in chains[0].split(' > ') if s]
-            # Filter out any accidental PIE root prefix at index 0 if there is a real historical stage after it
             non_pie = [s for s in steps if s not in ('ine-pro', 'Proto-Indo-European')]
             if non_pie:
                 return non_pie[0]
@@ -786,14 +889,12 @@ class Analysis():
 
         if self.depth == 'deep':
             steps = [s for s in chains[0].split(' > ') if s]
-            # If 'ine-pro' was placed at the beginning of the chain by a {{root}} template, move it to the end (deepest ancestor)
             if len(steps) > 1 and steps[0] in ('ine-pro', 'Proto-Indo-European'):
                 pie_lang = steps[0]
                 rest = [s for s in steps[1:] if s not in ('ine-pro', 'Proto-Indo-European')]
                 steps = rest + [pie_lang]
             return ' > '.join(steps) if steps else None
 
-        # Ignore internal historical stages of target language for medium / medium2
         ignore_langs = self.INTERNAL_STAGES.get(self.lang, {self.lang}) if not self.current else set()
 
         def process_chain(chain):
@@ -803,17 +904,24 @@ class Analysis():
                 steps.pop(0)
             while len(steps) > 1 and steps[-1] in ('ine-pro', 'Proto-Indo-European'):
                 steps.pop()
+
+            if self.depth in ('medium', 'medium2'):
+                # Strip pre-medieval Germanic proto-languages (gmw-pro, gem-pro, gmq-pro) when a medieval stage precedes them
+                while len(steps) > 1 and steps[-1] in self.PRE_MEDIEVAL_GERMANIC:
+                    steps.pop()
+
             # For English/non-Romance text, if the chain passes through a Romance language:
             if self.lang in ('eng', 'en') or self.lang not in ('fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt', 'lat', 'la', 'ron', 'ro', 'cat', 'ca'):
                 romance_indices = [idx for idx, lang in enumerate(steps) if lang in self.ROMANCE_LANGS and lang not in ignore_langs]
                 if romance_indices:
-                    if self.depth == 'medium2':
-                        # Stop at the FIRST Romance stage (e.g. Old French/Anglo-Norman if French-mediated, or Latin if direct)
+                    if self.depth in ('medium', 'medium2'):
+                        # At the Medieval horizon (ca. 450-1350 CE), stop at the FIRST Romance stage (e.g. Old French/Anglo-Norman
+                        # if French-mediated, or Latin if borrowed directly from Latin without French mediation)
                         return ' > '.join(steps[:romance_indices[0] + 1]), True
                     else:
-                        # Stop at the deepest Romance stage
+                        # At Classical Antiquity ('classical'), trace French back to Latin
                         return ' > '.join(steps[:romance_indices[-1] + 1]), True
-            # Check if it has a non-ignored language
+
             has_external = any(lang not in ignore_langs for lang in steps)
             return ' > '.join(steps), has_external
 
@@ -1232,7 +1340,9 @@ class Analysis():
                 etym_explanation_html = f"<div><em>Origin: {self._get_language_name(ultimate_lang)} ({subfamily})</em></div>"
 
             badge_text = f"{subfamily}" if not extra_label else f"{subfamily} ({extra_label})"
-            tooltip = f"{subfamily} — {self._get_language_name(ultimate_lang)} ({readable_chain})"
+            yrs_str = self.format_language_years(ultimate_lang)
+            origin_with_years = f"{self._get_language_name(ultimate_lang)} ({yrs_str})" if yrs_str else self._get_language_name(ultimate_lang)
+            tooltip = f"{subfamily} — {origin_with_years} [{readable_chain}]"
             return (
                 f'<details class="etym-details" style="--etym-color: {bg_color}; border-color: {bg_color};" '
                 f'data-subfamily="{html_lib.escape(subfamily)}" data-top-family="{html_lib.escape(top_fam)}" '
@@ -1243,7 +1353,7 @@ class Analysis():
                 f'<div class="etym-body" style="border-left: 4px solid {bg_color};">'
                 f'<div><strong>Word:</strong> {html_lib.escape(text)} (Lemma: <code>{html_lib.escape(token.lemma_)}</code>, POS: <code>{html_lib.escape(token.pos_)}</code>)</div>'
                 f'<div><strong>Macro Subfamily:</strong> {html_lib.escape(subfamily)} &nbsp;|&nbsp; <strong>Top Family:</strong> {html_lib.escape(top_fam)}</div>'
-                f'<div><strong>Origin Language:</strong> {html_lib.escape(self._get_language_name(ultimate_lang))} (<code>{html_lib.escape(ultimate_lang)}</code>)</div>'
+                f'<div><strong>Origin Language:</strong> {html_lib.escape(origin_with_years)} (<code>{html_lib.escape(ultimate_lang)}</code>)</div>'
                 f'<div><strong>Derivation Chain:</strong> {html_lib.escape(readable_chain)}</div>'
                 f'<div style="margin-top: 6px; border-top: 1px solid #dee2e6; padding-top: 6px;">'
                 f'<strong>Full Lineage &amp; Explanation:</strong><br>{etym_explanation_html}</div></div></details>'
@@ -1269,7 +1379,7 @@ class Analysis():
     def wrap_annotated_html_document(cls, body_html, title="Annotated Text", default_clean_view=True, show_toolbar=True):
         import html as html_lib
         body_class = "clean-reading-view" if default_clean_view else ""
-        checked_attr = "checked" if default_clean_view else ""
+        verbose_checked = "" if default_clean_view else "checked"
         toolbar_html = ""
         if show_toolbar:
             legend_items = []
@@ -1287,9 +1397,9 @@ class Analysis():
             legend_html = "".join(legend_items)
             toolbar_html = f"""
 <div class="etym-toolbar">
-  <label class="etym-switch-label" title="Switch between Clean Reading View (colored words with hover tooltips) and Badge Box View (explicit family tags next to every word)">
-    <input type="checkbox" id="cleanViewToggle" {checked_attr} onchange="document.body.classList.toggle('clean-reading-view', this.checked)">
-    <span><strong>Clean Reading View</strong> (color-coded words, hover for family, click for details)</span>
+  <label class="etym-switch-label" title="When unchecked (default), shows the Clean Reading View with color-coded words and hover tooltips. Check to show explicit language family badges next to every word.">
+    <input type="checkbox" id="verboseViewToggle" {verbose_checked} onchange="document.body.classList.toggle('clean-reading-view', !this.checked)">
+    <span><strong>Annotation Display: Verbose</strong></span>
   </label>
   <div class="etym-legend">{legend_html}</div>
 </div>"""
@@ -1430,9 +1540,9 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
                 'index': idx + 1,
                 'tokens': p_toks,
                 'text': "".join(t.text_with_ws for t in p_toks).strip(),
-                'html': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True),
-                'html_clean': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True),
-                'html_badges': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=False),
+                'html': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True, show_toolbar=True),
+                'html_clean': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True, show_toolbar=False),
+                'html_badges': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=False, show_toolbar=False),
                 'word_count': len(word_toks),
                 'classified_count': len(classified_toks),
                 'latinate_count': latinate_cnt,
@@ -1537,9 +1647,12 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
         help="Show words classified into uncommon language families or left unclassified.")
 @click.option('--affixes', is_flag=True, help="Don't ignore affixes. "
               "Default is to ignore them.")
-@click.option('--depth', type=click.Choice(['shallow', 'medium', 'medium2', 'deep']), default='medium',
-        help="Etymological depth: 'shallow' (Modern, stops at Middle English), 'medium' (Medieval, default Germanic vs. Latinate), "
-             "'medium2' (Romance Granularity, distinguishes French vs. Latin), or 'deep' (Antiquity, traces to PIE/Sanskrit).")
+@click.option('--depth', type=click.Choice(['shallow', 'medium', 'medium2', 'classical', 'deep']), default='medium',
+        help="Etymological depth: 'shallow' (Late Medieval/Modern ~1100-1500 CE, stops at Middle English), "
+             "'medium' (Medieval Grouped ~450-1350 CE, default Germanic vs. Latinate stopping at Old English/Old French), "
+             "'medium2' (Medieval Granular ~450-1350 CE, distinguishes French vs. Latin vs. Old/Middle English), "
+             "'classical' (Classical Antiquity ~500 BCE-500 CE, traces to Proto-Germanic & Classical Latin), "
+             "or 'deep' (Deep Prehistory ~3500 BCE, traces to Proto-Indo-European/Sanskrit).")
 @click.option('--current', is_flag=True, help="Don't ignore current language "
               "and its middle variants (alias for --depth=shallow).")
 @click.option('-c', '--csv', is_flag=True, help="Print a machine-readable "
