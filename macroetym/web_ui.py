@@ -136,11 +136,11 @@ def render_annotated_text_section(t_title, html_clean, html_badges, html_export,
     st.markdown(f"#### 📖 Interactive Annotated Text ({t_title})")
     col_toggle, col_dl = st.columns([3, 1])
     with col_toggle:
-        verbose_view = st.checkbox(
+        verbose_view = st.toggle(
             "Annotation Display: Verbose",
             value=False,
             key=f"verbose_toggle_main_{t_title}_{key_suffix}",
-            help="Unchecked by default (Clean Reading View: words are color-coded inline by language family; hover to see family/dates, click to expand full etymology). Check to show explicit language family boxes and badges next to every word."
+            help="Off by default (Clean Reading View: words are color-coded inline by language/family; hover to see family/dates, click to expand full etymology). Turn on to show explicit language/family boxes and badges next to every word."
         )
     chosen_html = html_badges if verbose_view else html_clean
     with col_dl:
@@ -150,7 +150,7 @@ def render_annotated_text_section(t_title, html_clean, html_badges, html_export,
             file_name=f"{t_title.lower().replace(' ', '_')}_annotated.html",
             mime="text/html",
             key=f"dl_html_{t_title}_{key_suffix}",
-            help="Download a standalone, browser- and machine-readable HTML file of this annotated text (includes an interactive 'Annotation Display: Verbose' checkbox inside the page)."
+            help="Download a standalone, browser- and machine-readable HTML file of this annotated text (includes an interactive 'Annotation Display: Verbose' switch and color legend inside the page)."
         )
     components.html(chosen_html, height=480, scrolling=True)
 
@@ -158,11 +158,11 @@ def render_passage_extremes_section(t_title, extremes, key_suffix=""):
     if not extremes:
         return
     st.markdown(f"#### 🎯 Most & Least Latinate Passages ({t_title})")
-    verbose_passages = st.checkbox(
+    verbose_passages = st.toggle(
         "Annotation Display: Verbose",
         value=False,
         key=f"verbose_toggle_passages_{t_title}_{key_suffix}",
-        help="Unchecked by default (Clean Reading View: color-coded text with hover tooltips). Check to display boxed language family badges on every word in the passages below."
+        help="Off by default (Clean Reading View: color-coded text with hover tooltips). Turn on to display boxed language/family badges on every word in the passages below."
     )
     col_most, col_least = st.columns(2)
     most = extremes['most_latinate']
@@ -208,7 +208,8 @@ def render_uncommon_families_section(t_title, uncommon_map):
                 cards_html,
                 title=f"{sf} Words",
                 default_clean_view=False,
-                show_toolbar=False
+                show_toolbar=False,
+                show_legend=False
             )
             est_height = min(400, max(130, 85 + (len(items) // 5) * 45))
             components.html(doc_html, height=est_height, scrolling=True)

@@ -91,8 +91,19 @@ This upgrade will make the tool dramatically more accurate and capable of handli
     - **Family / Branch (`--grouping family` / `--granularity subfamily`) [Default]**: Groups languages into families/branches (*Germanic*, *Latinate*, *Hellenic*, *Celtic*, etc.).
     - **Higher-Level Family (`--grouping top` / `--granularity top`)**: Groups branches into top-level macro-families (*Indo-European*, *Afroasiatic*, *Uralic*, *Sino-Tibetan*, etc.).
 - [x] **Cleaner Reading View & `Annotation Display: Verbose` Switch**:
-  - [x] Replace duplicate view toggles with a single **`Annotation Display: Verbose`** checkbox (unchecked by default) on Interactive Annotated Text and Most/Least Latinate Passages.
-  - [x] When unchecked (default Clean Reading View), color-code each word directly in the text (e.g., blue for Germanic, orange for Latinate) with hover tooltip (`title`) showing its language family/lineage and historical dates, while clicking any word still opens its full etymology details card cleanly. When checked (`Verbose`), display boxed word tokens with inline language family badges.
+  - [x] Replace duplicate view toggles with a single **`Annotation Display: Verbose`** toggle switch (off by default) on Interactive Annotated Text and Most/Least Latinate Passages.
+  - [x] When off (default Clean Reading View), color-code each word directly in the text (e.g., blue for Germanic, orange for Latinate) with hover tooltip (`title`) showing its language family/lineage and historical dates, while clicking any word still opens its full etymology details card cleanly. When on (`Verbose`), display boxed word tokens with inline language family badges.
+- [x] **Tokenization, Categorization, UI Legend/Switch & Phylogenetic Hierarchy Bug Fixes**:
+  - [x] **Em-dash / En-dash Preprocessing**: Surround em-dashes (`—`) and en-dashes (`–`) with spaces prior to SpaCy tokenization so words on either side are tokenized and recognized properly.
+  - [x] **Indigenous American Categorization**: Unify Indigenous American language families (e.g., Iroquoian `chr` for *"Tennessee"*, Muskogean `cho` for *"bayous"*, Algic/Algonquian, Uto-Aztecan, Quechuan, Tupian, Mayan, etc.) under **Indigenous American** so they are not split inconsistently.
+  - [x] **Toggle Switch & Color Legend Restoration**: Use a toggle switch (`st.toggle` / CSS switch) for **`Annotation Display: Verbose`** and restore the color-key legend above the annotated texts showing what colors correspond to what languages or language families.
+  - [x] **ISO 639-5 Subfamily Code Resolution (`gmq`, `gmw`, `gem`, etc.)**: Resolve `gmq` (*North Germanic*), `gmw` (*West Germanic*), `gem` (*Germanic*), `fr-lou` (*Louisiana French*), etc., and prefer concrete medieval language stages (e.g., `gml` *Middle Low German*) over trailing generic branch codes.
+  - [x] **Remove `dercat` / Mid-Chain `ine-pro` Leakage & Fix Phylogenetic Hierarchy**:
+    - Exclude silent `dercat`/`inhcat`/`borcat` category templates from overriding chronological `inh`/`der`/`bor` steps (fixing *field*, *he*, *each*, *right*, *family* showing up as `Proto-West Germanic` or `Proto-Italic` at Medieval depth).
+    - Strip `ine-pro` (`Proto-Indo-European`) and `gmw-pro`/`gem-pro` across the full chain at Medieval depth (fixing *be*, *is*, *was*, *were*, *cooled* showing up as `Proto-Indo-European` at Medieval depth).
+    - Ensure `Proto-Indo-European` is never placed in a redundant `Subfamily: Indo-European` sibling of `Germanic` and `Latinate` in the Phylogenetic Hierarchy treemap.
+- [ ] **Word Clouds Inside Phylogenetic Hierarchy**:
+  - [ ] Explore and add frequency-sized word clouds inside each language / family in the Phylogenetic Hierarchy visualization (e.g., showing the most frequent words traced to *Old English*, *Old French*, *Latin*, etc., sized by their frequency in the text).
 
 
 # Building and Running
