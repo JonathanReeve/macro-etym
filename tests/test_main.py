@@ -48,21 +48,22 @@ def test_an_not_kartvelian_and_cli_features(tmp_path):
 
 def test_etymological_depths():
     runner = CliRunner()
-    # Medium (Medieval Grouped) language granularity should stop at Old English / Old French, not Proto-Germanic
-    res_med_orig = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'medium', '--granularity', 'language'])
-    assert res_med_orig.exit_code == 0
-    assert 'Old English' in res_med_orig.output
-    assert 'Old French' in res_med_orig.output
-    assert 'Proto-Germanic' not in res_med_orig.output
+    # Medieval depth with language grouping should stop at Old English / Old Norse / Old French / Latin, not Proto-Germanic
+    res_med_lang = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'medieval', '--grouping', 'language'])
+    assert res_med_lang.exit_code == 0
+    assert 'Old English' in res_med_lang.output
+    assert 'Old Norse' in res_med_lang.output
+    assert 'Old French' in res_med_lang.output
+    assert 'Latin' in res_med_lang.output
+    assert 'Proto-Germanic' not in res_med_lang.output
 
-    # Medium 2 (Medieval Granular) should distinguish French and Latin at subfamily level
-    res_m2 = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'medium2'])
-    assert res_m2.exit_code == 0
-    assert 'French' in res_m2.output
-    assert 'Latin' in res_m2.output
+    # Medieval depth with higher-level family ('top') grouping should show Indo-European
+    res_med_top = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'medieval', '--grouping', 'top'])
+    assert res_med_top.exit_code == 0
+    assert 'Indo-European' in res_med_top.output
 
     # Classical Antiquity should trace back to Proto-Germanic and Latin
-    res_class = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'classical', '--granularity', 'language'])
+    res_class = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'classical', '--grouping', 'language'])
     assert res_class.exit_code == 0
     assert 'Proto-Germanic' in res_class.output
     assert 'Latin' in res_class.output
@@ -72,7 +73,7 @@ def test_etymological_depths():
     assert res_deep.exit_code == 0
     assert 'Indo-European' in res_deep.output
 
-    # Shallow should run cleanly and stop at Middle English
-    res_shallow = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'shallow', '--granularity', 'language'])
-    assert res_shallow.exit_code == 0
-    assert 'Middle English' in res_shallow.output
+    # Modern depth should run cleanly and stop at Middle English
+    res_modern = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'modern', '--grouping', 'language'])
+    assert res_modern.exit_code == 0
+    assert 'Middle English' in res_modern.output

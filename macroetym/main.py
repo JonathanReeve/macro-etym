@@ -143,28 +143,75 @@ def cli():
 
 class Analysis():
     FAMILY_COLORS = {
-        "Germanic": "#1f77b4",     # Muted blue
-        "English (Old/Middle)": "#1f77b4", # Muted blue (Medieval Granular)
-        "Old Norse": "#17becf",    # Cyan-blue (Medieval Granular)
-        "Dutch / Low German": "#4e79a7", # Slate blue
-        "Latinate": "#ff7f0e",     # Safety orange
-        "Italic": "#ff7f0e",       # Safety orange
-        "French": "#e6550d",       # Deep orange-red (Medieval Granular French-mediated)
-        "Latin": "#fd8d3c",        # Warm amber-orange (Medieval Granular direct Latin)
-        "Other Romance": "#fdae6b",# Light orange (Italian/Spanish/Portuguese)
-        "Indo-Aryan": "#2ca02c",   # Cooked asparagus green
-        "Iranian": "#d62728",      # Brick red
-        "Hellenic": "#9467bd",     # Muted purple
-        "Celtic": "#8c564b",       # Chestnut brown
-        "Balto-Slavic": "#e377c2", # Raspberry yogurt pink
-        "Semitic": "#17becf",      # Cyan
-        "Sinitic": "#bcbd22",      # Olive
-        "Japonic": "#7f7f7f",      # Middle gray
+        # Subfamilies / Branches
+        "Germanic": "#1f77b4",          # Muted blue
+        "Latinate": "#ff7f0e",          # Safety orange
+        "Italic": "#ff7f0e",            # Safety orange
+        "Indo-Aryan": "#2ca02c",        # Cooked asparagus green
+        "Iranian": "#d62728",           # Brick red
+        "Hellenic": "#9467bd",          # Muted purple
+        "Celtic": "#8c564b",            # Chestnut brown
+        "Balto-Slavic": "#e377c2",      # Raspberry yogurt pink
+        "Semitic": "#17becf",           # Cyan
+        "Sinitic": "#bcbd22",           # Olive
+        "Japonic": "#7f7f7f",           # Middle gray
         "Indigenous American": "#1b9e77", # Teal green
-        "Indo-European": "#393b79",# Deep indigo (for Deep PIE root)
-        "Proto-Language": "#7f7f7f", # Middle gray
-        "Unclassified": "#9ca3af", # Neutral gray
+        # Top-Level Families
+        "Indo-European": "#393b79",     # Deep indigo
+        "Afroasiatic": "#17becf",       # Cyan
+        "Sino-Tibetan": "#bcbd22",      # Olive
+        "Uralic": "#637939",            # Forest olive
+        "Turkic": "#8c6d31",            # Ochre
+        "Austronesian": "#843c39",      # Warm rust
+        "Dravidian": "#7b4173",         # Plum
+        "Kartvelian": "#d95f02",        # Rust orange
+        "Algic": "#1b9e77",             # Teal green
+        # Individual Languages (for Grouping: Language)
+        "Old English": "#1f77b4",       # Classic Germanic blue
+        "Middle English": "#3b82f6",    # Royal blue
+        "English": "#60a5fa",           # Sky blue
+        "Old Norse": "#00b4d8",         # Distinct Norse cyan-blue
+        "Proto-Germanic": "#1d4ed8",    # Deep Germanic blue
+        "Proto-West Germanic": "#2563eb", # Cobalt blue
+        "Middle Dutch": "#4e79a7",      # Slate blue
+        "Dutch": "#4e79a7",             # Slate blue
+        "Low German": "#5fa2ce",        # Steel blue
+        "Middle Low German": "#5fa2ce", # Steel blue
+        "German": "#2b5c8f",            # Navy blue
+        "Old High German": "#2b5c8f",   # Navy blue
+        "Middle High German": "#386cb0",# Medium navy
+        "Scots": "#38bdf8",             # Light cyan-blue
+        "Old French": "#ff7f0e",        # Classic Old French orange
+        "Anglo-Norman": "#f97316",      # Vivid Anglo-Norman orange
+        "Middle French": "#fb923c",     # Warm amber-orange
+        "French": "#e6550d",            # Deep orange-red
+        "Latin": "#d62728",             # Classical Latin crimson red
+        "Late Latin": "#e11d48",        # Rose-crimson
+        "Medieval Latin": "#dc2626",    # Red
+        "Vulgar Latin": "#b91c1c",      # Dark crimson
+        "New Latin": "#ef4444",         # Bright red
+        "Italian": "#f59e0b",           # Amber gold
+        "Spanish": "#eab308",           # Golden yellow
+        "Portuguese": "#ca8a04",        # Dark gold
+        "Ancient Greek": "#9467bd",     # Hellenic purple
+        "Greek": "#8b5cf6",             # Violet
+        "Proto-Indo-European": "#393b79", # Deep indigo
+        "Sanskrit": "#2ca02c",          # Green
+        "Arabic": "#0d9488",            # Teal
+        "Hebrew": "#14b8a6",            # Light teal
+        "Proto-Language": "#7f7f7f",    # Middle gray
+        "Unclassified": "#9ca3af",      # Neutral gray
     }
+
+    @classmethod
+    def get_category_color(cls, category_name, fallback_subfamily=None):
+        if category_name in cls.FAMILY_COLORS:
+            return cls.FAMILY_COLORS[category_name]
+        if fallback_subfamily and fallback_subfamily in cls.FAMILY_COLORS:
+            return cls.FAMILY_COLORS[fallback_subfamily]
+        palette = ["#2563eb", "#ea580c", "#0d9488", "#9333ea", "#dc2626", "#ca8a04", "#0284c7", "#4f46e5", "#16a34a", "#db2777"]
+        idx = sum(ord(c) for c in str(category_name)) % len(palette)
+        return palette[idx]
     # Historical date ranges (First_Year, Last_Year) from Glottolog-CLDF & ISO 639-3 historical linguistic periods
     HISTORICAL_PERIODS = {
         # Modern (1500 CE - present)
@@ -400,7 +447,7 @@ class Analysis():
         'NUM': {'num', 'adj', 'noun', 'det'},
     }
 
-    def __init__(self, text, lang='auto', conn=None, current=False, depth='medium', progress_callback=None, show_progress=True):
+    def __init__(self, text, lang='auto', conn=None, current=False, depth='medieval', grouping='subfamily', progress_callback=None, show_progress=True):
         self.text = text
         if not lang or lang == 'auto':
             lang = detect_language(text)
@@ -408,9 +455,24 @@ class Analysis():
         self.conn = conn
         self.c = self.conn.cursor()
         self.current = current
-        if current and depth == 'medium':
-            depth = 'shallow'
+        # Normalize depth aliases
+        depth_aliases = {
+            'shallow': 'modern',
+            'medium': 'medieval',
+            'medium2': 'medieval',
+        }
+        depth = depth_aliases.get(depth, depth)
+        if current and depth == 'medieval':
+            depth = 'modern'
         self.depth = depth
+        # Normalize grouping aliases ('family' -> 'subfamily')
+        grouping_aliases = {
+            'family': 'subfamily',
+            'subfamily': 'subfamily',
+            'top': 'top',
+            'language': 'language',
+        }
+        self.grouping = grouping_aliases.get(grouping, 'subfamily')
         self.progress_callback = progress_callback
         self.show_progress = show_progress
         self.language_counts = Counter()
@@ -862,25 +924,21 @@ class Analysis():
     def _get_ultimate_etymology(self, chains):
         """
         Given a list of etymology chains, find the best one according to self.depth:
-        - 'shallow' (Late Medieval / Early Modern, ca. 1100–1500 CE): stops at the first immediate parent stage
+        - 'modern' (Late Medieval / Early Modern, ca. 1100–1500+ CE): stops at the first immediate parent stage
           (e.g. Middle English `enm`, ca. 1100–1500 CE), without tracing further to Old French or Old English.
-        - 'medium' (Medieval Grouped, ca. 450–1350 CE, default): stops at the Medieval horizon:
+        - 'medieval' (Early/High Medieval, ca. 450–1350 CE, default): stops at the Medieval horizon:
           Old English (`ang`, ca. 450–1100 CE) / Old Norse (`non`, ca. 800–1350 CE) without continuing into
           pre-medieval Proto-West Germanic (`gmw-pro`) or Proto-Germanic (`gem-pro`), and stops at Old French
           (`fro`, ca. 842–1400 CE) if French-mediated or Latin (`la`) if borrowed directly from Latin.
-          Groups into Germanic vs. Latinate.
-        - 'medium2' (Medieval Granular, ca. 450–1350 CE): uses the exact same Medieval horizon (stopping at
-          Old English, Old French, Old Norse, or direct Latin) and preserves French, Latin, and English (Old/Middle)
-          as distinct categories.
         - 'classical' (Classical Antiquity, ca. 500 BCE–500 CE): traces Old English back to Proto-Germanic (`gem-pro`,
           ca. 500 BCE) and Old French back to Classical Latin (`la`, ca. 100 BCE–100 CE), stopping before Proto-Indo-European.
-        - 'deep' (Deep Prehistory / Proto-World, ca. 3500 BCE): traces all the way to the deepest reconstructed ancestor
+        - 'deep' (Deep Prehistory / Proto-World, ca. 3500 BCE+): traces all the way to the deepest reconstructed ancestor
           (e.g. Proto-Indo-European `ine-pro`, Sanskrit, etc.).
         """
         if not chains:
             return None
 
-        if self.depth == 'shallow':
+        if self.depth == 'modern':
             steps = [s for s in chains[0].split(' > ') if s]
             non_pie = [s for s in steps if s not in ('ine-pro', 'Proto-Indo-European')]
             if non_pie:
@@ -905,7 +963,7 @@ class Analysis():
             while len(steps) > 1 and steps[-1] in ('ine-pro', 'Proto-Indo-European'):
                 steps.pop()
 
-            if self.depth in ('medium', 'medium2'):
+            if self.depth == 'medieval':
                 # Strip pre-medieval Germanic proto-languages (gmw-pro, gem-pro, gmq-pro) when a medieval stage precedes them
                 while len(steps) > 1 and steps[-1] in self.PRE_MEDIEVAL_GERMANIC:
                     steps.pop()
@@ -914,7 +972,7 @@ class Analysis():
             if self.lang in ('eng', 'en') or self.lang not in ('fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt', 'lat', 'la', 'ron', 'ro', 'cat', 'ca'):
                 romance_indices = [idx for idx, lang in enumerate(steps) if lang in self.ROMANCE_LANGS and lang not in ignore_langs]
                 if romance_indices:
-                    if self.depth in ('medium', 'medium2'):
+                    if self.depth == 'medieval':
                         # At the Medieval horizon (ca. 450-1350 CE), stop at the FIRST Romance stage (e.g. Old French/Anglo-Norman
                         # if French-mediated, or Latin if borrowed directly from Latin without French mediation)
                         return ' > '.join(steps[:romance_indices[0] + 1]), True
@@ -1162,14 +1220,6 @@ class Analysis():
         if not lang_code:
             return "Unclassified"
 
-        if self.depth == 'medium2':
-            if lang_code in self.GALLO_ROMANCE_LANGS:
-                return "French"
-            if lang_code in self.LATIN_PROPER_LANGS:
-                return "Latin"
-            if lang_code in self.ROMANCE_LANGS:
-                return "Other Romance"
-
         if lang_code in self.MANUAL_SUBFAMILY_MAP:
             return self.MANUAL_SUBFAMILY_MAP[lang_code]
 
@@ -1284,6 +1334,20 @@ class Analysis():
         langs = [self._get_language_name(fp['ultimate_lang']) for fp in self.family_paths]
         return pd.Series(langs).value_counts(normalize=True).mul(100).to_dict()
 
+    def get_counts_by_grouping(self, grouping=None):
+        """
+        Returns percentage counts according to the requested taxonomic grouping level:
+        - 'language': individual origin languages (e.g. Old English, Old Norse, Old French, Latin)
+        - 'top': higher-level language families (e.g. Indo-European, Afroasiatic, Sino-Tibetan)
+        - 'subfamily' / 'family' (default): language branches/families (e.g. Germanic, Latinate, Hellenic)
+        """
+        grp = grouping or self.grouping
+        if grp == 'language':
+            return self.get_language_counts_pct()
+        elif grp == 'top':
+            return self.get_top_family_counts()
+        return self.get_subfamily_counts()
+
     def get_granular_stats_df(self):
         """
         Returns a DataFrame summarizing (Top Family, Macro Subfamily, Origin Language) with Count and Percentage.
@@ -1320,8 +1384,18 @@ class Analysis():
 
         if chain_raw:
             ultimate_lang = chain_raw.split(' > ')[-1]
+            origin_lang_name = self._get_language_name(ultimate_lang)
             subfamily = self._get_subfamily(ultimate_lang)
-            bg_color = self.FAMILY_COLORS.get(subfamily, "#6c757d")
+            top_fam = self._get_top_family(ultimate_lang)
+
+            if self.grouping == 'language':
+                primary_label = origin_lang_name
+            elif self.grouping == 'top':
+                primary_label = top_fam
+            else:
+                primary_label = subfamily
+
+            bg_color = self.get_category_color(primary_label, fallback_subfamily=subfamily)
             raw_names = [self._get_language_name(code) for code in chain_raw.split(' > ') if code]
             dedup_names = []
             for name in raw_names:
@@ -1331,22 +1405,21 @@ class Analysis():
                     else:
                         dedup_names.append(name)
             readable_chain = " → ".join(dedup_names)
-            top_fam = self._get_top_family(ultimate_lang)
 
             if etym_text:
                 clean_etym = html_lib.escape(etym_text).replace('\n', '<br>')
                 etym_explanation_html = f"<div><em>{clean_etym}</em></div>"
             else:
-                etym_explanation_html = f"<div><em>Origin: {self._get_language_name(ultimate_lang)} ({subfamily})</em></div>"
+                etym_explanation_html = f"<div><em>Origin: {origin_lang_name} ({subfamily})</em></div>"
 
-            badge_text = f"{subfamily}" if not extra_label else f"{subfamily} ({extra_label})"
+            badge_text = f"{primary_label}" if not extra_label else f"{primary_label} ({extra_label})"
             yrs_str = self.format_language_years(ultimate_lang)
-            origin_with_years = f"{self._get_language_name(ultimate_lang)} ({yrs_str})" if yrs_str else self._get_language_name(ultimate_lang)
-            tooltip = f"{subfamily} — {origin_with_years} [{readable_chain}]"
+            origin_with_years = f"{origin_lang_name} ({yrs_str})" if yrs_str else origin_lang_name
+            tooltip = f"{primary_label} — {origin_with_years} [{readable_chain}]"
             return (
                 f'<details class="etym-details" style="--etym-color: {bg_color}; border-color: {bg_color};" '
                 f'data-subfamily="{html_lib.escape(subfamily)}" data-top-family="{html_lib.escape(top_fam)}" '
-                f'data-origin-lang="{html_lib.escape(self._get_language_name(ultimate_lang))}" '
+                f'data-origin-lang="{html_lib.escape(origin_lang_name)}" '
                 f'data-chain="{html_lib.escape(chain_raw)}">'
                 f'<summary class="etym-summary" title="{html_lib.escape(tooltip)}"><span class="etym-word"><strong>{html_lib.escape(text)}</strong></span>'
                 f'<span class="etym-badge" style="background-color: {bg_color};">{html_lib.escape(badge_text)}</span></summary>'
@@ -1628,8 +1701,8 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
 @click.argument('filenames', nargs=-1, required=True)
 @click.option('--allstats', is_flag=True,
         help="Get all granular etymological statistics (Top Family, Macro Subfamily, Origin Language).")
-@click.option('--granularity', type=click.Choice(['subfamily', 'top', 'language', 'all']), default='subfamily',
-        help="Granularity level for etymological statistics. Default is 'subfamily'.")
+@click.option('--granularity', '--grouping', type=click.Choice(['subfamily', 'family', 'top', 'language', 'all']), default='subfamily',
+        help="Taxonomic grouping level for etymological statistics and annotations: 'subfamily'/'family' (Germanic, Latinate, Hellenic, default), 'top' (higher-level family like Indo-European), 'language' (specific language like Old English, Old Norse, Old French, Latin), or 'all'.")
 @click.option('--lang', default='auto',
         help="Specify the language of the texts. Use ISO639-3 "
              "three-letter language code or 'auto' for automatic detection. Default is 'auto'.")
@@ -1647,14 +1720,13 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
         help="Show words classified into uncommon language families or left unclassified.")
 @click.option('--affixes', is_flag=True, help="Don't ignore affixes. "
               "Default is to ignore them.")
-@click.option('--depth', type=click.Choice(['shallow', 'medium', 'medium2', 'classical', 'deep']), default='medium',
-        help="Etymological depth: 'shallow' (Late Medieval/Modern ~1100-1500 CE, stops at Middle English), "
-             "'medium' (Medieval Grouped ~450-1350 CE, default Germanic vs. Latinate stopping at Old English/Old French), "
-             "'medium2' (Medieval Granular ~450-1350 CE, distinguishes French vs. Latin vs. Old/Middle English), "
+@click.option('--depth', type=click.Choice(['modern', 'medieval', 'classical', 'deep']), default='medieval',
+        help="Etymological depth (historical horizon): 'modern' (Late Medieval/Early Modern ~1100-1500+ CE, stops at Middle English), "
+             "'medieval' (Early/High Medieval ~450-1350 CE, default, stops at Old English, Old Norse, Old French, or direct Latin), "
              "'classical' (Classical Antiquity ~500 BCE-500 CE, traces to Proto-Germanic & Classical Latin), "
-             "or 'deep' (Deep Prehistory ~3500 BCE, traces to Proto-Indo-European/Sanskrit).")
+             "or 'deep' (Deep Prehistory ~3500 BCE+, traces to Proto-Indo-European/Sanskrit).")
 @click.option('--current', is_flag=True, help="Don't ignore current language "
-              "and its middle variants (alias for --depth=shallow).")
+              "and its middle variants (alias for --depth=modern).")
 @click.option('-c', '--csv', is_flag=True, help="Print a machine-readable "
               "CSV instead of a pretty table.")
 @click.option('--chart', is_flag=True, help="Make a pretty graph of the "
@@ -1759,29 +1831,21 @@ def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divi
         if item.get('divided'):
             for seg in item['segments']:
                 seg_label = f"{display_name} - {seg['title']}" if len(filenames) > 1 else seg['title']
-                analysis = Analysis(seg['text'], target_lang, conn, current=current, depth=depth, show_progress=not csv)
+                analysis = Analysis(seg['text'], target_lang, conn, current=current, depth=depth, grouping=granularity, show_progress=not csv)
                 analyzed_objects.append((seg_label, analysis))
-                if granularity == 'top':
-                    cumulative_stats[seg_label] = analysis.get_top_family_counts()
-                elif granularity == 'language':
-                    cumulative_stats[seg_label] = analysis.get_language_counts_pct()
-                elif granularity == 'all':
+                if granularity == 'all':
                     granular_dfs[seg_label] = analysis.get_granular_stats_df()
                     cumulative_stats[seg_label] = analysis.get_subfamily_counts()
                 else:
-                    cumulative_stats[seg_label] = analysis.get_subfamily_counts()
+                    cumulative_stats[seg_label] = analysis.get_counts_by_grouping(granularity)
         else:
-            analysis = Analysis(item['text'], target_lang, conn, current=current, depth=depth, show_progress=not csv)
+            analysis = Analysis(item['text'], target_lang, conn, current=current, depth=depth, grouping=granularity, show_progress=not csv)
             analyzed_objects.append((display_name, analysis))
-            if granularity == 'top':
-                cumulative_stats[display_name] = analysis.get_top_family_counts()
-            elif granularity == 'language':
-                cumulative_stats[display_name] = analysis.get_language_counts_pct()
-            elif granularity == 'all':
+            if granularity == 'all':
                 granular_dfs[display_name] = analysis.get_granular_stats_df()
                 cumulative_stats[display_name] = analysis.get_subfamily_counts()
             else:
-                cumulative_stats[display_name] = analysis.get_subfamily_counts()
+                cumulative_stats[display_name] = analysis.get_counts_by_grouping(granularity)
 
     conn.close()
 
