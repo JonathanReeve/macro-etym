@@ -76,6 +76,18 @@ This upgrade will make the tool dramatically more accurate and capable of handli
   - [x] Display a section listing all unclassified words and words from uncommon language families (e.g., Kartvelian, Celtic, Semitic, Hellenic, Indigenous American, etc.) using the expandable interactive annotation cards for inspection and debugging.
 - [x] **Etymology Resolution Bug Fixes**:
   - [x] Fix `"an"` (and similar core English function words/homographs like `"a"`, `"I"`, `"as"`, `"me"`, `"or"`, `"do"`, `"see"`, `"so"`, `"must"`) being misclassified (e.g., `"an"` classified as Kartvelian/Georgian because `enm`/`ang` were stripped as internal stages and a rare Georgian loan homograph sense was chosen instead, or Romance homographs overriding core Germanic inherited chains).
+- [x] **UI Section Reordering & Helpful Tooltips**:
+  - [x] Reorder Analysis Results so **Interactive Annotated Text** appears first (with a prominent section heading matching the other sections), followed by **Most & Least Latinate Passages**, and then **Uncommon Language Families & Unclassified Words**.
+  - [x] Add descriptive help tooltips across UI options.
+- [x] **Etymological Depth Setting (Web & CLI)**:
+  - [x] Replace "Ignore current language and its middle variants" with a dedicated **Etymological Depth** section and setting (with detailed explanation of each level):
+    - **Shallow (Modern)**: Stops at the immediate parent stage (e.g., Middle English), noting that this does not attribute words that entered Middle English from Old French/Latin.
+    - **Medium (Medieval) [Default]**: Stops at Old English / Germanic and Old French / Latin, preserving the classic Germanic vs. Latinate macro-etymological distinction.
+    - **Medium 2 (Romance Granularity)**: Differentiates between direct Latin borrowings (`Latin -> English` as `"Latin"`) and French-mediated borrowings (`Latin -> French -> English` as `"French"` / `"Gallo-Romance"`), rather than lumping them all together as `"Latinate"`.
+    - **Deep (Antiquity)**: Traces derivations all the way back to the deepest ancestor (e.g., Proto-Indo-European, Proto-Germanic, Sanskrit, etc.) without stripping PIE or stopping at Romance stages.
+- [x] **Cleaner Reading View Switch for Annotated Text & Passages**:
+  - [x] Add a toggle switch (`Clean Reading View` vs. `Badge / Box View`) on the Interactive Annotated Text and the Most/Least Latinate Passages.
+  - [x] In **Clean Reading View**, color-code each word directly in the text (e.g., blue for Germanic, orange for Latinate) with hover tooltip (`title`) showing its language family/lineage, while clicking any word still opens its full etymology details card cleanly.
 
 
 # Building and Running
