@@ -1,30 +1,199 @@
 import streamlit as st
 from macroetym.main import Analysis
+from macroetym.text_loader import TextLoader
 import os
 import pandas as pd
 import plotly.express as px
 import sqlite3
 from pathlib import Path
-import spacy_streamlit
-from spacy import displacy
+import html as html_lib
+import streamlit.components.v1 as components
 import sys
 
 # Define a consistent color palette for language subfamilies
-FAMILY_COLORS = {
-    "Germanic": "#1f77b4",     # Muted blue
-    "Latinate": "#ff7f0e",     # Safety orange
-    "Italic": "#ff7f0e",       # Safety orange
-    "Indo-Aryan": "#2ca02c",   # Cooked asparagus green
-    "Iranian": "#d62728",      # Brick red
-    "Hellenic": "#9467bd",     # Muted purple
-    "Celtic": "#8c564b",       # Chestnut brown
-    "Balto-Slavic": "#e377c2", # Raspberry yogurt pink
-    "Semitic": "#17becf",      # Cyan
-    "Sinitic": "#bcbd22",      # Olive
-    "Japonic": "#7f7f7f",      # Middle gray
-    "Proto-Language": "#7f7f7f", # Middle gray
-    "Unclassified": "#bcbd22", # Curry yellow-green
-}
+FAMILY_COLORS = Analysis.FAMILY_COLORS
+
+def inject_custom_css():
+    st.markdown("""
+        <style>
+        .step-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 24px;
+            margin-bottom: 16px;
+        }
+        .step-badge {
+            background-color: #1f77b4;
+            color: white;
+            font-size: 1.4rem;
+            font-weight: 800;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(31, 119, 180, 0.3);
+        }
+        .step-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin: 0;
+            color: #1f2937;
+        }
+        .book-card {
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 12px;
+            background: #ffffff;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        .book-card:hover {
+            border-color: #1f77b4;
+            box-shadow: 0 6px 16px rgba(31, 119, 180, 0.15);
+        }
+        .cover-img {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+        }
+        .book-title {
+            font-weight: 700;
+            font-size: 0.98rem;
+            color: #111827;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .book-author {
+            font-size: 0.85rem;
+            color: #6b7280;
+            font-style: italic;
+            margin-bottom: 8px;
+        }
+        </style>
+    """, unsafe_allow_html=True)
+
+def render_step_header(number, title):
+    st.markdown(f"""
+        <div class="step-container">
+            <div class="step-badge">{number}</div>
+            <div class="step-title">{title}</div>
+        </div>
+    """, unsafe_allow_html=True)
+
+def render_passage_extremes_section(t_title, extremes):
+    if not extremes:
+        return
+    st.markdown(f"#### 🎯 Most & Least Latinate Passages ({t_title})")
+    col_most, col_least = st.columns(2)
+    most = extremes['most_latinate']
+    least = extremes['least_latinate']
+
+    with col_most:
+        st.markdown(
+            f"**🔥 Most Latinate Passage** — **{most['latinate_pct']:.1f}% Latinate** "
+            f"({most['germanic_pct']:.1f}% Germanic, {most['word_count']} words)"
+        )
+        components.html(most['html'], height=320, scrolling=True)
+
+    with col_least:
+        st.markdown(
+            f"**❄️ Least Latinate Passage** — **{least['latinate_pct']:.1f}% Latinate** "
+            f"({least['germanic_pct']:.1f}% Germanic, {least['word_count']} words)"
+        )
+        components.html(least['html'], height=320, scrolling=True)
+
+def render_uncommon_families_section(t_title, uncommon_map):
+    st.markdown(f"#### 🔍 Uncommon Language Families & Unclassified Words ({t_title})")
+    if not uncommon_map:
+        st.info("No words in uncommon language families or unclassified words found in this text.")
+        return
+
+    st.caption(
+        "Click on any word below to expand its full etymological derivation and inspect why it was classified under that language family."
+    )
+    # Sort families so named uncommon families appear first (sorted by word count descending), and Unclassified last
+    sorted_fams = sorted(
+        uncommon_map.keys(),
+        key=lambda k: (1 if k == 'Unclassified' else 0, -sum(it['count'] for it in uncommon_map[k]), k)
+    )
+
+    for sf in sorted_fams:
+        items = uncommon_map[sf]
+        total_occ = sum(it['count'] for it in items)
+        with st.expander(f"{sf} — {len(items)} unique word(s), {total_occ} occurrence(s)", expanded=(sf != 'Unclassified')):
+            cards_html = " ".join(it['card_html'] for it in items)
+            doc_html = Analysis.wrap_annotated_html_document(cards_html, title=f"{sf} Words")
+            est_height = min(400, max(130, 85 + (len(items) // 5) * 45))
+            components.html(doc_html, height=est_height, scrolling=True)
+
+def render_detailed_breakdown(t_title, a_obj, full_html, extremes, uncommon_map):
+    st.subheader(f"Detailed Analysis: {t_title}")
+    family_stats = a_obj.get_family_stats()
+
+    if not family_stats.empty:
+        col_bar, col_tree = st.columns(2)
+        
+        with col_bar:
+            subfam_counts = a_obj.get_subfamily_counts()
+            subfam_df = pd.DataFrame([
+                {'Subfamily': k, 'Percentage': v} for k, v in subfam_counts.items()
+            ])
+            fig_bar = px.bar(
+                subfam_df,
+                x='Subfamily',
+                y='Percentage',
+                color='Subfamily',
+                color_discrete_map=FAMILY_COLORS,
+                title="Subfamily Percentages (%)",
+                text_auto='.1f'
+            )
+            fig_bar.update_layout(yaxis_title="Percentage (%)", showlegend=False, margin=dict(t=50, l=25, r=25, b=25))
+            st.plotly_chart(fig_bar, use_container_width=True, key=f"subfam_bar_{t_title}")
+
+        with col_tree:
+            tree_df = family_stats.copy()
+            tree_df['Top Family'] = tree_df['top_family'].fillna('Unclassified').apply(lambda x: f"Family: {x}")
+            tree_df['Macro Subfamily'] = tree_df['subfamily'].fillna('Unclassified').apply(lambda x: f"Subfamily: {x}")
+            tree_df['Origin Language'] = tree_df['ultimate_lang'].fillna('Unclassified').apply(a_obj._get_language_name)
+            tree_df['Count'] = 1
+
+            fig_tree = px.treemap(
+                tree_df,
+                path=['Top Family', 'Macro Subfamily', 'Origin Language'],
+                values='Count',
+                color='subfamily',
+                color_discrete_map=FAMILY_COLORS,
+                title="Phylogenetic Hierarchy (Top Family → Subfamily → Specific Origin)"
+            )
+            fig_tree.update_traces(root_color="lightgrey")
+            fig_tree.update_layout(margin=dict(t=50, l=25, r=25, b=25))
+            st.plotly_chart(fig_tree, use_container_width=True, key=f"treemap_{t_title}")
+
+    # Passages with Most / Least Latinate words
+    render_passage_extremes_section(t_title, extremes)
+
+    # Uncommon Language Families & Unclassified Words
+    render_uncommon_families_section(t_title, uncommon_map)
+
+    # Annotated text
+    with st.expander(f"📖 Interactive Annotated Text for {t_title}", expanded=False):
+        st.download_button(
+            label=f"⬇️ Download Annotated HTML ({t_title})",
+            data=full_html,
+            file_name=f"{t_title.lower().replace(' ', '_')}_annotated.html",
+            mime="text/html",
+            key=f"dl_html_{t_title}"
+        )
+        components.html(full_html, height=500, scrolling=True)
 
 def run():
     st.set_page_config(
@@ -32,70 +201,81 @@ def run():
         page_icon="📜",
         layout="wide"
     )
-    st.title("Macro-Etymological Analyzer")
+    inject_custom_css()
+    st.title("📜 The Macro-Etymological Analyzer")
+    st.markdown("Analyze language family lineages (Germanic, Latinate, Sinitic, Japonic, etc.) across texts, chapters, and windowed progressions.")
 
-    # Check for filename from command line
-    text_to_analyze = ""
-    default_selection = "Upload a file"
+    # --- STEP 1: SELECT TEXT(S) ---
+    render_step_header(1, "Select Text(s)")
     
-    if len(sys.argv) > 1:
-        filepath = sys.argv[1]
-        try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                text_to_analyze = f.read()
-            default_selection = os.path.basename(filepath)
-        except FileNotFoundError:
-            st.error(f"File not found: {filepath}")
-        except Exception as e:
-            st.error(f"Error reading file: {e}")
+    books_meta = TextLoader.get_books_metadata()
+    selected_book_ids = []
 
-    # Text selection
-    st.subheader("Text Selection")
-    preloaded_texts_dir = "texts/"
-    try:
-        preloaded_files = [f for f in os.listdir(preloaded_texts_dir) if os.path.isfile(os.path.join(preloaded_texts_dir, f))]
-        if default_selection not in preloaded_files and default_selection != "Upload a file":
-            preloaded_files.insert(0, default_selection)
-    except FileNotFoundError:
-        preloaded_files = []
-        st.warning(f"Directory '{preloaded_texts_dir}' not found. No preloaded texts available.")
-
-    # If a file was passed on CLI, its name is the default
-    if default_selection in preloaded_files:
-        text_selection = st.radio("Choose a text to analyze:", preloaded_files, index=preloaded_files.index(default_selection))
-    else:
-        text_selection = st.radio("Choose a text to analyze:", ["Upload a file"] + preloaded_files)
-
-
-    uploaded_file = None
-    if text_selection == "Upload a file":
-        if not text_to_analyze: # Only show uploader if no CLI file
-            uploaded_file = st.file_uploader("Drag and drop a file or click to upload", type=['txt'])
+    st.markdown("##### Standard Ebooks Library (Select one or more):")
+    cols = st.columns(len(books_meta))
     
-    if uploaded_file is not None:
-        try:
-            text_to_analyze = uploaded_file.read().decode('utf-8')
-        except UnicodeDecodeError:
-            st.error("Could not decode the file as UTF-8. Please try a different file.")
-            return
+    for idx, book in enumerate(books_meta):
+        with cols[idx]:
+            if book['cover_data_uri']:
+                st.markdown(f'<img src="{book["cover_data_uri"]}" class="cover-img">', unsafe_allow_html=True)
+            else:
+                st.markdown('<div class="cover-img" style="background:#e5e7eb;display:flex;align-items:center;justify-content:center;">📜</div>', unsafe_allow_html=True)
             
-    elif text_selection != "Upload a file" and not text_to_analyze:
-        try:
-            with open(os.path.join(preloaded_texts_dir, text_selection), 'r', encoding='utf-8') as f:
-                text_to_analyze = f.read()
-        except FileNotFoundError:
-            st.error(f"File '{text_selection}' not found.")
-            return
-        except Exception as e:
-            st.error(f"An error occurred while reading the file: {e}")
-            return
+            st.markdown(f'<div class="book-title">{html_lib.escape(book["title"])}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="book-author">{html_lib.escape(book["author"])}</div>', unsafe_allow_html=True)
+            
+            is_checked = st.checkbox("Select", key=f"chk_{book['id']}")
+            if is_checked:
+                selected_book_ids.append(book['id'])
 
+    st.markdown("---")
+    col_up, col_txt = st.columns(2)
+    
+    with col_up:
+        st.markdown("##### Custom File Upload")
+        uploaded_files = st.file_uploader("Drag and drop custom file(s) (.txt)", type=['txt'], accept_multiple_files=True)
+    
+    with col_txt:
+        st.markdown("##### Preloaded Plain Text Files")
+        preloaded_dir = "texts"
+        plain_files = []
+        if os.path.exists(preloaded_dir):
+            plain_files = sorted([f for f in os.listdir(preloaded_dir) if f.endswith('.txt')])
+        selected_plain_files = st.multiselect("Choose plain text files from texts/ directory:", options=plain_files)
 
-    st.subheader("Analysis Options")
-    col1, col2 = st.columns(2)
-    with col1:
-        ignore_current = st.checkbox("Ignore current language and its middle variants", value=True)
-    with col2:
+    # Check command line argument fallback if nothing selected
+    cli_text = None
+    if len(sys.argv) > 1 and not selected_book_ids and not uploaded_files and not selected_plain_files:
+        filepath = sys.argv[1]
+        if os.path.exists(filepath):
+            try:
+                with open(filepath, 'r', encoding='utf-8') as f:
+                    cli_text = ({'title': os.path.basename(filepath), 'text': f.read(), 'type': 'cli'})
+            except Exception:
+                pass
+
+    # --- STEP 2: TRUNCATION, DIVISION & ANALYSIS OPTIONS ---
+    render_step_header(2, "Truncation, Division & Analysis Options")
+    
+    col_trunc, col_div, col_lang, col_opt = st.columns(4)
+
+    with col_trunc:
+        truncate_mode = st.radio(
+            "Text Truncation Mode",
+            options=["Truncate to first 2000 words", "Truncate to first chapter", "Don't truncate"],
+            index=0,
+            help="Truncate long texts before analysis so you don't have to analyze the entire book each time."
+        )
+    
+    with col_div:
+        division_mode = st.radio(
+            "Text Division Mode",
+            options=["Don't divide", "Divide by chapter", "Divide by 500-word window"],
+            index=0,
+            help="Choose how texts should be split for progression analysis."
+        )
+
+    with col_lang:
         selected_lang = st.selectbox(
             "Language",
             options=["auto", "eng", "jpn", "fra", "deu", "spa", "ita", "rus", "zho", "kor"],
@@ -114,174 +294,299 @@ def run():
             index=0
         )
 
-    if text_to_analyze:
-        st.header("Analysis Results")
-        
-        try:
-            # --- Database Connection ---
-            db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
-            if not db_path.exists():
-                st.error("Etymological database not found.")
-                st.info(f"Please run `macroetym init` from your terminal to create the database at {db_path}")
-                return
+    with col_opt:
+        st.write("##### Options")
+        ignore_current = st.checkbox("Ignore current language and its middle variants", value=True)
 
-            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    # --- STEP 3: ANALYZE BUTTON & EXECUTION ---
+    st.markdown("---")
+    analyze_button = st.button("🚀 Analyze Text(s)", type="primary", use_container_width=True)
 
-            progress_bar = st.progress(0, text="Starting analysis...")
-            def update_progress(current, total, text):
-                progress_bar.progress(min(100, max(0, current)) / 100.0, text=text)
+    if analyze_button:
+        target_items = []
 
-            # --- Analysis ---
-            analysis_obj = Analysis(text_to_analyze, lang=selected_lang, conn=conn, current=not ignore_current, progress_callback=update_progress)
-            family_stats = analysis_obj.get_family_stats()
+        # 1. Standard Ebooks selected
+        for b_meta in books_meta:
+            if b_meta['id'] in selected_book_ids:
+                chapters = TextLoader.load_chapters_from_repo(b_meta['repo_dir'])
+                item = TextLoader.prepare_text_item(
+                    title=b_meta['title'],
+                    chapters=chapters,
+                    truncate_mode=truncate_mode,
+                    division_mode=division_mode
+                )
+                target_items.append(item)
+
+        # 2. Uploaded files
+        if uploaded_files:
+            for up_file in uploaded_files:
+                try:
+                    content = up_file.read().decode('utf-8')
+                    item = TextLoader.prepare_text_item(
+                        title=up_file.name,
+                        raw_text=content,
+                        truncate_mode=truncate_mode,
+                        division_mode=division_mode
+                    )
+                    target_items.append(item)
+                except Exception as e:
+                    st.error(f"Error reading uploaded file {up_file.name}: {e}")
+
+        # 3. Plain files in texts/
+        if selected_plain_files:
+            for pf in selected_plain_files:
+                pf_path = os.path.join(preloaded_dir, pf)
+                try:
+                    with open(pf_path, 'r', encoding='utf-8') as f:
+                        content = f.read()
+                    item = TextLoader.prepare_text_item(
+                        title=pf,
+                        raw_text=content,
+                        truncate_mode=truncate_mode,
+                        division_mode=division_mode
+                    )
+                    target_items.append(item)
+                except Exception as e:
+                    st.error(f"Error reading plain text file {pf}: {e}")
+
+        # 4. CLI file fallback
+        if not target_items and cli_text:
+            item = TextLoader.prepare_text_item(
+                title=cli_text['title'],
+                raw_text=cli_text['text'],
+                truncate_mode=truncate_mode,
+                division_mode=division_mode
+            )
+            target_items.append(item)
+
+        if not target_items:
+            st.warning("Please select at least one text from the Standard Ebooks library, upload a file, or choose a plain text file.")
+            return
+
+        db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+        if not db_path.exists():
+            st.error("Etymological database not found.")
+            st.info(f"Please run `macroetym init` from your terminal to create the database at {db_path}")
+            return
+
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        progress_bar = st.progress(0, text="Initializing etymological analysis...")
+
+        def update_progress(current, total, text):
+            progress_bar.progress(min(100, max(0, current)) / 100.0, text=text)
+
+        has_divided = any(item.get('divided') for item in target_items)
+
+        if has_divided:
+            all_segment_rows = []
+            segment_details = {}  # (t_title, seg_title) -> dict
+            overall_text_details = {}  # t_title -> dict
+            total_segments = sum(len(item['segments']) for item in target_items if item.get('divided'))
+            processed_segments = 0
+
+            for item in target_items:
+                if not item.get('divided'):
+                    continue
+                title = item['title']
+                segments = item['segments']
+                segment_details[title] = {}
+
+                for seg in segments:
+                    processed_segments += 1
+                    seg_title = seg['title']
+                    seg_text = seg['text']
+
+                    update_progress(
+                        int(processed_segments * 100 / max(1, total_segments)),
+                        100,
+                        f"Analyzing {title} - {seg_title} ({processed_segments}/{total_segments})..."
+                    )
+
+                    a = Analysis(seg_text, lang=selected_lang, conn=conn, current=not ignore_current, show_progress=False)
+                    counts = a.get_subfamily_counts()
+                    seg_html = a.render_annotated_html(title=f"{title} — {seg_title}")
+                    segment_details[title][seg_title] = {
+                        'title': seg_title,
+                        'text': seg_text,
+                        'html': seg_html,
+                        'counts': counts,
+                        'word_count': seg.get('word_count', len(seg_text.split())),
+                        'uncommon': a.get_uncommon_and_unclassified_words(),
+                        'extremes': a.get_latinate_passage_extremes(),
+                    }
+
+                    for subfam, pct in counts.items():
+                        all_segment_rows.append({
+                            'Text': title,
+                            'Segment': seg_title,
+                            'Subfamily': subfam,
+                            'Percentage': pct,
+                            'Word Count': seg.get('word_count', len(seg_text.split()))
+                        })
+
+                # Also compute overall text extremes and uncommon words across the combined text
+                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, current=not ignore_current, show_progress=False)
+                overall_text_details[title] = {
+                    'analysis': full_a,
+                    'html': full_a.render_annotated_html(title=title),
+                    'extremes': full_a.get_latinate_passage_extremes(),
+                    'uncommon': full_a.get_uncommon_and_unclassified_words(),
+                }
+
             progress_bar.empty()
-            
-            conn.close()
+            st.session_state['macroetym_results'] = {
+                'mode': 'divided',
+                'all_segment_rows': all_segment_rows,
+                'segment_details': segment_details,
+                'overall_text_details': overall_text_details,
+            }
+        else:
+            overall_counts_list = []
+            undivided_details = []
 
-            st.subheader("Language Family Distribution")
-            if family_stats.empty:
-                st.write("Could not generate etymological statistics for this text.")
-            else:
-                # 1. Macro Subfamily Distribution (Bar Chart)
-                subfam_counts = analysis_obj.get_subfamily_counts()
-                subfam_df = pd.DataFrame([
-                    {'Subfamily': k, 'Percentage': v} for k, v in subfam_counts.items()
-                ])
+            for idx, item in enumerate(target_items):
+                t_title = item['title']
+                t_text = item['text']
 
-                fig_bar = px.bar(
-                    subfam_df,
-                    x='Subfamily',
+                update_progress(
+                    int((idx + 1) * 100 / len(target_items)),
+                    100,
+                    f"Analyzing {t_title} ({idx+1}/{len(target_items)})..."
+                )
+
+                a = Analysis(t_text, lang=selected_lang, conn=conn, current=not ignore_current, show_progress=False)
+                counts = a.get_subfamily_counts()
+                undivided_details.append({
+                    'title': t_title,
+                    'analysis': a,
+                    'html': a.render_annotated_html(title=t_title),
+                    'extremes': a.get_latinate_passage_extremes(),
+                    'uncommon': a.get_uncommon_and_unclassified_words(),
+                })
+
+                for subfam, pct in counts.items():
+                    overall_counts_list.append({
+                        'Text': t_title,
+                        'Subfamily': subfam,
+                        'Percentage': pct
+                    })
+
+            progress_bar.empty()
+            st.session_state['macroetym_results'] = {
+                'mode': 'undivided',
+                'overall_counts_list': overall_counts_list,
+                'undivided_details': undivided_details,
+            }
+
+        conn.close()
+
+    # --- RENDER SAVED RESULTS FROM SESSION STATE ---
+    results = st.session_state.get('macroetym_results')
+    if not results:
+        return
+
+    st.header("Analysis Results")
+
+    if results['mode'] == 'divided':
+        all_segment_rows = results['all_segment_rows']
+        segment_details = results['segment_details']
+        overall_text_details = results.get('overall_text_details', {})
+
+        if all_segment_rows:
+            st.subheader("Etymological Progression Across Chapters / Segments")
+            st.caption("💡 **Tip:** Click on any bar in the chart below (or use the dropdown) to inspect that chapter or 500-word window with interactive word annotations!")
+            seg_df = pd.DataFrame(all_segment_rows)
+
+            for t_name, t_group in seg_df.groupby('Text', sort=False):
+                st.markdown(f"#### {t_name} — Subfamily Progression")
+                fig_stacked = px.bar(
+                    t_group,
+                    x='Segment',
                     y='Percentage',
                     color='Subfamily',
                     color_discrete_map=FAMILY_COLORS,
-                    title="Macro-Etymological Subfamily Percentages (%)",
-                    text_auto='.1f'
+                    title=f"Etymological Subfamily Progression: {t_name} (Click a bar to view annotated segment)",
+                    labels={'Percentage': 'Percentage (%)', 'Segment': 'Chapter / Segment'},
+                    hover_data=['Word Count']
                 )
-                fig_bar.update_layout(yaxis_title="Percentage (%)", showlegend=False, margin=dict(t=50, l=25, r=25, b=25))
-                st.plotly_chart(fig_bar, use_container_width=True)
-
-                # 2. Full Family Tree Hierarchy (Plotly Treemap)
-                st.subheader("Full Language Family Hierarchy Tree")
-                tree_df = family_stats.copy()
-                tree_df['Top Family'] = tree_df['top_family'].fillna('Unclassified').apply(lambda x: f"Family: {x}")
-                tree_df['Macro Subfamily'] = tree_df['subfamily'].fillna('Unclassified').apply(lambda x: f"Subfamily: {x}")
-                tree_df['Origin Language'] = tree_df['ultimate_lang'].fillna('Unclassified').apply(analysis_obj._get_language_name)
-                tree_df['Count'] = 1
-
-                fig_tree = px.treemap(
-                    tree_df,
-                    path=['Top Family', 'Macro Subfamily', 'Origin Language'],
-                    values='Count',
-                    color='subfamily',
-                    color_discrete_map=FAMILY_COLORS,
-                    title="Phylogenetic Hierarchy (Top Family → Subfamily → Specific Origin Language)"
+                fig_stacked.update_layout(
+                    barmode='stack',
+                    yaxis=dict(title="Percentage (%)", range=[0, 100]),
+                    xaxis=dict(title="Chapter / Segment"),
+                    legend_title_text="Macro Subfamily",
+                    margin=dict(t=50, l=25, r=25, b=25),
+                    clickmode='event+select'
                 )
-                fig_tree.update_traces(root_color="lightgrey")
-                fig_tree.update_layout(margin=dict(t=50, l=25, r=25, b=25))
-                st.plotly_chart(fig_tree, use_container_width=True)
 
+                event = st.plotly_chart(
+                    fig_stacked,
+                    use_container_width=True,
+                    on_select="rerun",
+                    selection_mode=("points",),
+                    key=f"plotly_div_{t_name}"
+                )
 
-            # Display annotated text
-            st.subheader("Interactive Annotated Text (Click any word to expand lineage)")
-            annotated_doc = analysis_obj.get_annotated_doc()
+                seg_map = segment_details.get(t_name, {})
+                seg_names = list(seg_map.keys())
 
-            import html as html_lib
-            import streamlit.components.v1 as components
+                # Determine clicked segment from Plotly chart selection event
+                clicked_seg = None
+                if event and hasattr(event, "selection") and event.selection and event.selection.get("points"):
+                    pt = event.selection["points"][0]
+                    clicked_x = pt.get("x")
+                    if clicked_x in seg_map:
+                        clicked_seg = clicked_x
 
-            html_parts = []
-            html_parts.append("""<!DOCTYPE html><html><head><meta charset="utf-8">
-            <style>
-            body { font-family: sans-serif; line-height: 2.3; font-size: 1.05em; color: #212529; background: transparent; margin: 0; padding: 10px; }
-            .etym-details {
-                display: inline-block;
-                border-radius: 5px;
-                padding: 2px 6px;
-                margin: 2px 1px;
-                border: 1px solid rgba(0,0,0,0.15);
-                background: #ffffff;
-                transition: all 0.2s ease;
-            }
-            .etym-details[open] {
-                display: block;
-                margin: 10px 0;
-                background: #ffffff;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-            }
-            .etym-summary {
-                cursor: pointer;
-                font-weight: 500;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                user-select: none;
-            }
-            .etym-summary::-webkit-details-marker {
-                display: none;
-            }
-            .etym-badge {
-                font-size: 0.72em;
-                font-weight: 700;
-                padding: 2px 6px;
-                border-radius: 4px;
-                color: #ffffff;
-                text-transform: uppercase;
-                letter-spacing: 0.4px;
-            }
-            .etym-body {
-                margin-top: 8px;
-                padding: 10px 14px;
-                background: #f8f9fa;
-                border-radius: 4px;
-                font-size: 0.92em;
-                line-height: 1.5;
-                color: #212529;
-            }
-            </style></head><body><div>
-            """)
+                default_idx = seg_names.index(clicked_seg) if clicked_seg in seg_names else 0
+                selected_seg_name = st.selectbox(
+                    f"Select Chapter / Segment of {t_name} to view annotated text:",
+                    options=seg_names,
+                    index=default_idx,
+                    key=f"seg_select_{t_name}"
+                )
 
-            for token in annotated_doc:
-                text = token.text
-                chain_raw = token._.parent_languages
-                etym_text = token._.etymology_text
+                if selected_seg_name and selected_seg_name in seg_map:
+                    s_info = seg_map[selected_seg_name]
+                    st.markdown(f"##### 📖 Annotated Segment: **{selected_seg_name}** ({s_info['word_count']} words)")
+                    components.html(s_info['html'], height=420, scrolling=True)
 
-                if chain_raw:
-                    ultimate_lang = chain_raw.split(' > ')[-1]
-                    subfamily = analysis_obj._get_subfamily(ultimate_lang)
-                    bg_color = FAMILY_COLORS.get(subfamily, "#7f7f7f")
-                    
-                    # Convert chain to human-readable names and deduplicate consecutive identical/redundant names
-                    raw_names = [analysis_obj._get_language_name(code) for code in chain_raw.split(' > ') if code]
-                    dedup_names = []
-                    for name in raw_names:
-                        if not dedup_names or dedup_names[-1] != name:
-                            if dedup_names and name in dedup_names[-1]:
-                                dedup_names[-1] = name
-                            else:
-                                dedup_names.append(name)
-                    readable_chain = " → ".join(dedup_names)
-                    top_fam = analysis_obj._get_top_family(ultimate_lang)
+                # Also show overall Most/Least Latinate Passages and Uncommon/Unclassified words for this text
+                if t_name in overall_text_details:
+                    ov = overall_text_details[t_name]
+                    st.markdown("---")
+                    render_passage_extremes_section(t_name, ov['extremes'])
+                    render_uncommon_families_section(t_name, ov['uncommon'])
 
-                    if etym_text:
-                        clean_etym = html_lib.escape(etym_text).replace('\n', '<br>')
-                        etym_explanation_html = f"<div><em>{clean_etym}</em></div>"
-                    else:
-                        etym_explanation_html = f"<div><em>Origin: {analysis_obj._get_language_name(ultimate_lang)} ({subfamily})</em></div>"
+    else:
+        overall_counts_list = results['overall_counts_list']
+        undivided_details = results['undivided_details']
 
-                    card_html = f"""<details class="etym-details" style="border-color: {bg_color};"><summary class="etym-summary"><span><strong>{html_lib.escape(text)}</strong></span><span class="etym-badge" style="background-color: {bg_color};">{html_lib.escape(subfamily)}</span></summary><div class="etym-body" style="border-left: 4px solid {bg_color};"><div><strong>Word:</strong> {html_lib.escape(text)}</div><div><strong>Macro Subfamily:</strong> {html_lib.escape(subfamily)} &nbsp;|&nbsp; <strong>Top Family:</strong> {html_lib.escape(top_fam)}</div><div><strong>Derivation Chain:</strong> {html_lib.escape(readable_chain)}</div><div style="margin-top: 6px; border-top: 1px solid #dee2e6; padding-top: 6px;"><strong>Full Lineage & Explanation:</strong><br>{etym_explanation_html}</div></div></details>"""
-                    html_parts.append(card_html)
-                else:
-                    html_parts.append(f"<span>{html_lib.escape(text)}</span>")
-                
-                if token.whitespace_:
-                    html_parts.append(token.whitespace_)
+        if len(undivided_details) > 1:
+            st.subheader("Etymological Comparison Across Texts (Shared Axis)")
+            comp_df = pd.DataFrame(overall_counts_list)
+            fig_comp = px.bar(
+                comp_df,
+                x='Subfamily',
+                y='Percentage',
+                color='Text',
+                barmode='group',
+                title="Macro-Etymological Subfamily Comparison Across Selected Texts",
+                labels={'Percentage': 'Percentage (%)', 'Subfamily': 'Macro Subfamily'}
+            )
+            fig_comp.update_layout(
+                yaxis=dict(title="Percentage (%)"),
+                margin=dict(t=50, l=25, r=25, b=25)
+            )
+            st.plotly_chart(fig_comp, use_container_width=True, key="shared_comp_chart")
 
-            html_parts.append("</div></body></html>")
-            full_html = "".join(html_parts)
-            components.html(full_html, height=600, scrolling=True)
-                
-        except Exception as e:
-            st.error(f"An error occurred during analysis: {e}")
-            st.exception(e)
+        for item_detail in undivided_details:
+            render_detailed_breakdown(
+                t_title=item_detail['title'],
+                a_obj=item_detail['analysis'],
+                full_html=item_detail['html'],
+                extremes=item_detail['extremes'],
+                uncommon_map=item_detail['uncommon']
+            )
 
 if __name__ == "__main__":
     run()
