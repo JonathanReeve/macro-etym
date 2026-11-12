@@ -79,15 +79,17 @@ This upgrade will make the tool dramatically more accurate and capable of handli
 - [x] **UI Section Reordering & Helpful Tooltips**:
   - [x] Reorder Analysis Results so **Interactive Annotated Text** appears first (with a prominent section heading matching the other sections), followed by **Most & Least Latinate Passages**, and then **Uncommon Language Families & Unclassified Words**.
   - [x] Add descriptive help tooltips across UI options.
-- [x] **Etymological Depth Setting (Web & CLI)**:
-  - [x] Replace "Ignore current language and its middle variants" with a dedicated **Etymological Depth** section and setting (with detailed explanation of each level):
-    - **Shallow (Modern)**: Stops at the immediate parent stage (e.g., Middle English), noting that this does not attribute words that entered Middle English from Old French/Latin.
-    - **Medium (Medieval) [Default]**: Stops at Old English / Germanic and Old French / Latin, preserving the classic Germanic vs. Latinate macro-etymological distinction.
-    - **Medium 2 (Romance Granularity)**: Differentiates between direct Latin borrowings (`Latin -> English` as `"Latin"`) and French-mediated borrowings (`Latin -> French -> English` as `"French"` / `"Gallo-Romance"`), rather than lumping them all together as `"Latinate"`.
-    - **Deep (Antiquity)**: Traces derivations all the way back to the deepest ancestor (e.g., Proto-Indo-European, Proto-Germanic, Sanskrit, etc.) without stripping PIE or stopping at Romance stages.
-- [x] **Cleaner Reading View Switch for Annotated Text & Passages**:
-  - [x] Add a toggle switch (`Clean Reading View` vs. `Badge / Box View`) on the Interactive Annotated Text and the Most/Least Latinate Passages.
-  - [x] In **Clean Reading View**, color-code each word directly in the text (e.g., blue for Germanic, orange for Latinate) with hover tooltip (`title`) showing its language family/lineage, while clicking any word still opens its full etymology details card cleanly.
+- [x] **Etymological Depth Setting (Scientifically Grounded via Glottolog-CLDF Years, Web & CLI)**:
+  - [x] Store `first_year` and `last_year` (`First_Year_Of_Documentation`, `Last_Year_Of_Documentation`) from Glottolog-CLDF in the `glottolog` SQLite table and display historical date spans in word cards and tooltips.
+  - [x] Replace "Ignore current language and its middle variants" with a dedicated **Etymological Depth (Historical Horizon)** section and setting:
+    - **Shallow — Late Medieval / Early Modern (~1100–1500 CE)**: Stops at the immediate parent stage (e.g., Middle English `enm`, 1100–1500 CE), noting that this does not attribute words that entered Middle English from Old French/Latin.
+    - **Medieval (Grouped) — Early/High Medieval Horizon (~450–1350 CE) [Default]**: Stops at Old English (`ang`, ca. 450–1100 CE) / Old Norse (`non`, ca. 800–1350 CE) without continuing into prehistoric Proto-West Germanic (`gmw-pro`) or Proto-Germanic (`gem-pro`), and stops at Old French (`fro`, 842–1400 CE) if French-mediated or Latin (`la`) if borrowed directly. Groups Middle/Old English & Old Norse into **Germanic**, and Old/Middle French & Latin into **Latinate**.
+    - **Medieval (Granular) — Early/High Medieval Horizon (~450–1350 CE)**: Uses the same Medieval horizon (stopping at Old English, Old French, or direct Latin), and differentiates between direct Latin borrowings (`"Latin"`) and French-mediated borrowings (`"French"`), rather than lumping them together as `"Latinate"`.
+    - **Classical Antiquity (~500 BCE – 500 CE)**: Traces Old English back to Proto-Germanic (`gem-pro`, ~500 BCE) and Old French back to Classical/Vulgar Latin (`la`), stopping before Proto-Indo-European.
+    - **Deep (Prehistory / Proto-World, ~3500 BCE+)**: Traces derivations all the way back to the deepest ancestor (e.g., Proto-Indo-European `ine-pro`, Sanskrit, etc.).
+- [x] **Cleaner Reading View & `Annotation Display: Verbose` Switch**:
+  - [x] Replace duplicate view toggles with a single **`Annotation Display: Verbose`** checkbox (unchecked by default) on Interactive Annotated Text and Most/Least Latinate Passages.
+  - [x] When unchecked (default Clean Reading View), color-code each word directly in the text (e.g., blue for Germanic, orange for Latinate) with hover tooltip (`title`) showing its language family/lineage and historical dates, while clicking any word still opens its full etymology details card cleanly. When checked (`Verbose`), display boxed word tokens with inline language family badges.
 
 
 # Building and Running

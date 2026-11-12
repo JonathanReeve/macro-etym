@@ -15,23 +15,29 @@ FAMILY_COLORS = Analysis.FAMILY_COLORS
 
 DEPTH_DESCRIPTIONS = {
     "shallow": (
-        "**Shallow (Modern):** Stops at the immediate parent language stage (e.g., *Middle English* for English texts). "
-        "Note that because most words passed through Middle English regardless of whether they came from Old English or Old French, "
-        "this depth does not attribute words that are ultimately of French or Latin origin unless they were borrowed directly into Modern English."
+        "**Shallow — Late Medieval / Early Modern (ca. 1100–1500 CE):** Stops at the immediate parent language stage "
+        "(e.g., *Middle English*, attested 1100–1500 CE in Glottolog). Because almost all pre-1500 English words passed through Middle English "
+        "whether they came from Old English or Old French, this horizon only separates modern (post-1500) borrowings."
     ),
     "medium": (
-        "**Medium (Medieval) [Default]:** Ignores internal historical stages of the current language (like Middle English) and traces words back to "
-        "Old English / Proto-Germanic vs. Old French / Latin, stopping at the Romance stage before Proto-Indo-European. "
-        "This provides the classic **Germanic vs. Latinate** macro-etymological distinction."
+        "**Medieval (Grouped) — Early/High Medieval Horizon (ca. 450–1350 CE) [Default]:** Uses Glottolog and ISO 639-3 historical period boundaries "
+        "to stop at **Old English** (*ca. 450–1100 CE*) / **Old Norse** (*ca. 800–1350 CE*) and **Old French** (*842–1400 CE*) / **Latin** "
+        "— without continuing back into prehistoric *Proto-West Germanic* or *Proto-Germanic*, and without tracing Old French borrowings back to Latin. "
+        "It then groups *Middle/Old English* & *Old Norse* into **Germanic**, and *Old/Middle French* & *Latin* into **Latinate**."
     ),
     "medium2": (
-        "**Medium 2 (Romance Granularity):** Like *Medium (Medieval)*, but differentiates between words that entered English via French "
-        "(*Latin → Old French → English*, classified as **French**) and words borrowed directly from Latin (*Latin → English*, classified as **Latin**), "
-        "rather than lumping them together under *Latinate*."
+        "**Medieval (Granular) — Early/High Medieval Horizon (ca. 450–1350 CE):** Stops at the exact same Medieval chronological horizon "
+        "(*Old English ca. 450–1100 CE*, *Old French 842–1400 CE*, or direct *Latin*), but **does not lump French and Latin together**. "
+        "Words that entered English via Old/Middle French or Anglo-Norman stop at French and are classified as **French**, whereas direct borrowings from Latin are classified as **Latin**."
+    ),
+    "classical": (
+        "**Classical Antiquity (ca. 500 BCE – 500 CE):** Traces medieval stages back to their Classical / Iron Age ancestors: "
+        "*Old English* & *Old Norse* trace back to **Proto-Germanic** (*ca. 500 BCE*), and *Old French* traces back to **Classical / Vulgar Latin** (*ca. 100 BCE – 600 CE*), "
+        "stopping just before Proto-Indo-European."
     ),
     "deep": (
-        "**Deep (Antiquity):** Traces every word all the way back to its deepest known ancestor in Wiktionary "
-        "(such as *Proto-Indo-European*, *Proto-Germanic*, *Ancient Greek*, or *Sanskrit*), without stopping at Romance stages or stripping Proto-Indo-European."
+        "**Deep (Prehistory / Proto-World, ca. 3500 BCE+):** Traces every word all the way back to its deepest reconstructed ancestor in Wiktionary "
+        "(such as *Proto-Indo-European*, *Proto-Semitic*, *Ancient Greek*, or *Sanskrit*), without stopping at Medieval or Classical stages."
     ),
 }
 
@@ -111,25 +117,25 @@ def render_step_header(number, title):
         </div>
     """, unsafe_allow_html=True)
 
-def render_annotated_text_section(t_title, html_clean, html_badges, key_suffix=""):
+def render_annotated_text_section(t_title, html_clean, html_badges, html_export, key_suffix=""):
     st.markdown(f"#### 📖 Interactive Annotated Text ({t_title})")
     col_toggle, col_dl = st.columns([3, 1])
     with col_toggle:
-        clean_view = st.toggle(
-            "Clean Reading View (color-code words instead of showing family boxes)",
-            value=True,
-            key=f"clean_toggle_main_{t_title}_{key_suffix}",
-            help="When enabled, words are colored directly by their language family (e.g. blue for Germanic, orange for Latinate). Hover over any word to see its family, or click it to expand its full etymological derivation."
+        verbose_view = st.checkbox(
+            "Annotation Display: Verbose",
+            value=False,
+            key=f"verbose_toggle_main_{t_title}_{key_suffix}",
+            help="Unchecked by default (Clean Reading View: words are color-coded inline by language family; hover to see family/dates, click to expand full etymology). Check to show explicit language family boxes and badges next to every word."
         )
-    chosen_html = html_clean if clean_view else html_badges
+    chosen_html = html_badges if verbose_view else html_clean
     with col_dl:
         st.download_button(
             label="⬇️ Download Annotated HTML",
-            data=chosen_html,
+            data=html_export,
             file_name=f"{t_title.lower().replace(' ', '_')}_annotated.html",
             mime="text/html",
             key=f"dl_html_{t_title}_{key_suffix}",
-            help="Download a standalone, browser- and machine-readable HTML file of this annotated text (includes an interactive view switch inside the page)."
+            help="Download a standalone, browser- and machine-readable HTML file of this annotated text (includes an interactive 'Annotation Display: Verbose' checkbox inside the page)."
         )
     components.html(chosen_html, height=480, scrolling=True)
 
@@ -137,18 +143,18 @@ def render_passage_extremes_section(t_title, extremes, key_suffix=""):
     if not extremes:
         return
     st.markdown(f"#### 🎯 Most & Least Latinate Passages ({t_title})")
-    clean_passages = st.toggle(
-        "Clean Reading View for Passages",
-        value=True,
-        key=f"clean_toggle_passages_{t_title}_{key_suffix}",
-        help="Switch between Clean Reading View (color-coded text with hover tooltips) and Badge Box View for the passages below."
+    verbose_passages = st.checkbox(
+        "Annotation Display: Verbose",
+        value=False,
+        key=f"verbose_toggle_passages_{t_title}_{key_suffix}",
+        help="Unchecked by default (Clean Reading View: color-coded text with hover tooltips). Check to display boxed language family badges on every word in the passages below."
     )
     col_most, col_least = st.columns(2)
     most = extremes['most_latinate']
     least = extremes['least_latinate']
 
-    most_html = most.get('html_clean', most['html']) if clean_passages else most.get('html_badges', most['html'])
-    least_html = least.get('html_clean', least['html']) if clean_passages else least.get('html_badges', least['html'])
+    most_html = most.get('html_badges', most['html']) if verbose_passages else most.get('html_clean', most['html'])
+    least_html = least.get('html_badges', least['html']) if verbose_passages else least.get('html_clean', least['html'])
 
     with col_most:
         st.markdown(
@@ -192,7 +198,7 @@ def render_uncommon_families_section(t_title, uncommon_map):
             est_height = min(400, max(130, 85 + (len(items) // 5) * 45))
             components.html(doc_html, height=est_height, scrolling=True)
 
-def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, extremes, uncommon_map):
+def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_export, extremes, uncommon_map):
     st.subheader(f"Detailed Analysis: {t_title}")
     family_stats = a_obj.get_family_stats()
 
@@ -237,7 +243,7 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, extremes,
 
     st.markdown("---")
     # 1. Interactive Annotated Text FIRST
-    render_annotated_text_section(t_title, html_clean, html_badges, key_suffix="undiv")
+    render_annotated_text_section(t_title, html_clean, html_badges, html_export, key_suffix="undiv")
 
     st.markdown("---")
     # 2. Most & Least Latinate Passages SECOND
@@ -374,36 +380,37 @@ def run():
         )
 
     # --- STEP 3: ETYMOLOGICAL DEPTH ---
-    render_step_header(3, "Etymological Depth")
+    render_step_header(3, "Etymological Depth (Historical Horizon)")
     st.markdown(
-        "Choose how far back in time the analyzer should trace each word's etymological lineage. "
-        "Because languages evolve through multiple historical stages (for example, *Proto-Indo-European → Proto-Italic → Latin → Old French → Middle English → Modern English*), "
-        "where we stop along the chain determines how words are grouped."
+        "Choose the historical horizon at which the analyzer should stop tracing each word's etymological lineage. "
+        "Each horizon is defined using **Glottolog-CLDF documentation spans** (`first_year`, `last_year`) and standard **ISO 639-3 historical period boundaries**."
     )
 
     col_depth_sel, col_depth_info = st.columns([1, 2])
     with col_depth_sel:
         selected_depth = st.radio(
             "Select Etymological Depth",
-            options=["shallow", "medium", "medium2", "deep"],
+            options=["shallow", "medium", "medium2", "classical", "deep"],
             index=1,
             format_func=lambda x: {
-                "shallow": "Shallow (Modern)",
-                "medium": "Medium (Medieval) — Default",
-                "medium2": "Medium 2 (Latin vs. French)",
-                "deep": "Deep (Antiquity / PIE)",
+                "shallow": "Shallow — Late Medieval (ca. 1100–1500 CE)",
+                "medium": "Medieval (Grouped) — ca. 450–1350 CE [Default]",
+                "medium2": "Medieval (Granular) — French vs. Latin",
+                "classical": "Classical Antiquity — ca. 500 BCE–500 CE",
+                "deep": "Deep (Prehistory / PIE) — ca. 3500 BCE+",
             }[x],
             help=(
-                "• **Shallow (Modern):** Stops at Middle English.\n"
-                "• **Medium (Medieval):** Classic Germanic vs. Latinate split (default).\n"
-                "• **Medium 2 (Latin vs. French):** Distinguishes direct Latin borrowings from French-mediated borrowings.\n"
-                "• **Deep (Antiquity):** Traces all the way back to Proto-Indo-European, Sanskrit, etc."
+                "• **Shallow (ca. 1100–1500 CE):** Stops at immediate parent stage (e.g., Middle English `enm`).\n"
+                "• **Medieval (Grouped) (ca. 450–1350 CE):** Stops at Old English (`ang`) and Old French (`fro`) / direct Latin (`la`); groups Old/Middle English & Old Norse as **Germanic** and Old/Middle French & Latin as **Latinate** (Default).\n"
+                "• **Medieval (Granular) (ca. 450–1350 CE):** Same Medieval horizon, but distinguishes French-mediated (`French`) vs. direct Latin (`Latin`).\n"
+                "• **Classical Antiquity (ca. 500 BCE–500 CE):** Traces Old English to Proto-Germanic (`gem-pro`) and Old French to Latin (`la`), stopping before PIE.\n"
+                "• **Deep (Prehistory / PIE):** Traces all the way back to Proto-Indo-European (`ine-pro`), Sanskrit, etc."
             )
         )
 
     with col_depth_info:
         st.info(DEPTH_DESCRIPTIONS[selected_depth])
-        with st.expander("📚 Compare all 4 Etymological Depth modes in detail"):
+        with st.expander("📚 Compare all 5 Historical Horizons & Glottolog Date Spans"):
             for d_key, d_desc in DEPTH_DESCRIPTIONS.items():
                 st.markdown(f"- {d_desc}")
 
@@ -516,8 +523,9 @@ def run():
                     segment_details[title][seg_title] = {
                         'title': seg_title,
                         'text': seg_text,
-                        'html_clean': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=True),
-                        'html_badges': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=False),
+                        'html_clean': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=True, show_toolbar=False),
+                        'html_badges': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=False, show_toolbar=False),
+                        'html_export': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=True, show_toolbar=True),
                         'counts': counts,
                         'word_count': seg.get('word_count', len(seg_text.split())),
                         'uncommon': a.get_uncommon_and_unclassified_words(),
@@ -536,8 +544,9 @@ def run():
                 full_a = Analysis(item['text'], lang=selected_lang, conn=conn, depth=selected_depth, show_progress=False)
                 overall_text_details[title] = {
                     'analysis': full_a,
-                    'html_clean': full_a.render_annotated_html(title=title, default_clean_view=True),
-                    'html_badges': full_a.render_annotated_html(title=title, default_clean_view=False),
+                    'html_clean': full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=False),
+                    'html_badges': full_a.render_annotated_html(title=title, default_clean_view=False, show_toolbar=False),
+                    'html_export': full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=True),
                     'extremes': full_a.get_latinate_passage_extremes(),
                     'uncommon': full_a.get_uncommon_and_unclassified_words(),
                 }
@@ -568,8 +577,9 @@ def run():
                 undivided_details.append({
                     'title': t_title,
                     'analysis': a,
-                    'html_clean': a.render_annotated_html(title=t_title, default_clean_view=True),
-                    'html_badges': a.render_annotated_html(title=t_title, default_clean_view=False),
+                    'html_clean': a.render_annotated_html(title=t_title, default_clean_view=True, show_toolbar=False),
+                    'html_badges': a.render_annotated_html(title=t_title, default_clean_view=False, show_toolbar=False),
+                    'html_export': a.render_annotated_html(title=t_title, default_clean_view=True, show_toolbar=True),
                     'extremes': a.get_latinate_passage_extremes(),
                     'uncommon': a.get_uncommon_and_unclassified_words(),
                 })
@@ -662,6 +672,7 @@ def run():
                         f"{t_name} — {selected_seg_name} ({s_info['word_count']} words)",
                         s_info['html_clean'],
                         s_info['html_badges'],
+                        html_export=s_info.get('html_export', s_info['html_clean']),
                         key_suffix=f"seg_{t_name}"
                     )
 
@@ -701,6 +712,7 @@ def run():
                 a_obj=item_detail['analysis'],
                 html_clean=item_detail['html_clean'],
                 html_badges=item_detail['html_badges'],
+                html_export=item_detail.get('html_export', item_detail['html_clean']),
                 extremes=item_detail['extremes'],
                 uncommon_map=item_detail['uncommon']
             )
