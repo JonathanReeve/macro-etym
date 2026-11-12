@@ -121,6 +121,31 @@ def inject_custom_css():
             font-style: italic;
             margin-bottom: 8px;
         }
+        .and-or-divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            margin: 24px 0 20px 0;
+            color: #374151;
+            font-weight: 800;
+            font-size: 1.05rem;
+            letter-spacing: 0.14em;
+        }
+        .and-or-divider::before,
+        .and-or-divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 2px dashed #cbd5e1;
+        }
+        .and-or-divider span {
+            padding: 6px 20px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            margin: 0 14px;
+            color: #1e293b;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
         </style>
     """, unsafe_allow_html=True)
 
@@ -346,33 +371,22 @@ def run():
             if is_checked:
                 selected_book_ids.append(book['id'])
 
-    st.markdown("---")
-    col_up, col_txt = st.columns(2)
-    
-    with col_up:
-        st.markdown("##### Custom File Upload")
-        uploaded_files = st.file_uploader(
-            "Drag and drop custom file(s) (.txt)",
-            type=['txt'],
-            accept_multiple_files=True,
-            help="Upload one or more UTF-8 plain text (.txt) files from your computer to analyze or compare."
-        )
-    
-    with col_txt:
-        st.markdown("##### Preloaded Plain Text Files")
-        preloaded_dir = "texts"
-        plain_files = []
-        if os.path.exists(preloaded_dir):
-            plain_files = sorted([f for f in os.listdir(preloaded_dir) if f.endswith('.txt')])
-        selected_plain_files = st.multiselect(
-            "Choose plain text files from texts/ directory:",
-            options=plain_files,
-            help="Select pre-bundled plain text samples (English, French, Japanese, etc.) from the repository's texts/ folder."
-        )
+    st.markdown(
+        '<div class="and-or-divider"><span>--- AND / OR ---</span></div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown("##### Custom File Upload")
+    uploaded_files = st.file_uploader(
+        "Drag and drop custom file(s) (.txt)",
+        type=['txt'],
+        accept_multiple_files=True,
+        help="Upload one or more UTF-8 plain text (.txt) files from your computer to analyze or compare (alone or alongside books from the Standard Ebooks Library above)."
+    )
 
     # Check command line argument fallback if nothing selected
     cli_text = None
-    if len(sys.argv) > 1 and not selected_book_ids and not uploaded_files and not selected_plain_files:
+    if len(sys.argv) > 1 and not selected_book_ids and not uploaded_files:
         filepath = sys.argv[1]
         if os.path.exists(filepath):
             try:
@@ -381,8 +395,8 @@ def run():
             except Exception:
                 pass
 
-    # --- STEP 2: TRUNCATION, DIVISION & LANGUAGE OPTIONS ---
-    render_step_header(2, "Truncation, Division & Language Options")
+    # --- STEP 2: TRUNCATION, DIVISION, LANGUAGE & STOPWORD OPTIONS ---
+    render_step_header(2, "Truncation, Division, Language & Stopword Options")
     
     col_trunc, col_div, col_lang = st.columns(3)
 
@@ -430,6 +444,14 @@ def run():
             }.get(x, x),
             index=0,
             help="Select the language of the input text, or leave on 'Automatic Detection' to infer the language from script and stopword frequencies."
+        )
+        exclude_stopwords = st.toggle(
+            "Exclude Common Stopwords (Global)",
+            value=False,
+            help=(
+                "When enabled, common function words (such as 'the', 'of', 'and', 'to', 'in', 'a', 'is') are excluded "
+                "from all statistics, bar charts, phylogenetic hierarchies, word clouds, passage extremes, and annotations."
+            )
         )
 
     # --- STEP 3: ETYMOLOGICAL DEPTH ---
@@ -529,24 +551,7 @@ def run():
                 except Exception as e:
                     st.error(f"Error reading uploaded file {up_file.name}: {e}")
 
-        # 3. Plain files in texts/
-        if selected_plain_files:
-            for pf in selected_plain_files:
-                pf_path = os.path.join(preloaded_dir, pf)
-                try:
-                    with open(pf_path, 'r', encoding='utf-8') as f:
-                        content = f.read()
-                    item = TextLoader.prepare_text_item(
-                        title=pf,
-                        raw_text=content,
-                        truncate_mode=truncate_mode,
-                        division_mode=division_mode
-                    )
-                    target_items.append(item)
-                except Exception as e:
-                    st.error(f"Error reading plain text file {pf}: {e}")
-
-        # 4. CLI file fallback
+        # 3. CLI file fallback
         if not target_items and cli_text:
             item = TextLoader.prepare_text_item(
                 title=cli_text['title'],
@@ -557,7 +562,7 @@ def run():
             target_items.append(item)
 
         if not target_items:
-            st.warning("Please select at least one text from the Standard Ebooks library, upload a file, or choose a plain text file.")
+            st.warning("Please select at least one text from the Standard Ebooks Library or upload a custom .txt file.")
             return
 
         db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
@@ -599,8 +604,8 @@ def run():
                         f"Analyzing {title} - {seg_title} ({processed_segments}/{total_segments})..."
                     )
 
-                    a = Analysis(seg_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, show_progress=False)
-                    counts = a.get_counts_by_grouping(selected_grouping)
+                    a = Analysis(seg_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
+                    counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=0.5)
                     segment_details[title][seg_title] = {
                         'title': seg_title,
                         'text': seg_text,
@@ -622,7 +627,7 @@ def run():
                             'Word Count': seg.get('word_count', len(seg_text.split()))
                         })
 
-                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, show_progress=False)
+                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
                 overall_text_details[title] = {
                     'analysis': full_a,
                     'html_clean': full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=False),
@@ -636,6 +641,7 @@ def run():
             st.session_state['macroetym_results'] = {
                 'mode': 'divided',
                 'grouping': selected_grouping,
+                'exclude_stopwords': exclude_stopwords,
                 'all_segment_rows': all_segment_rows,
                 'segment_details': segment_details,
                 'overall_text_details': overall_text_details,
@@ -654,8 +660,8 @@ def run():
                     f"Analyzing {t_title} ({idx+1}/{len(target_items)})..."
                 )
 
-                a = Analysis(t_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, show_progress=False)
-                counts = a.get_counts_by_grouping(selected_grouping)
+                a = Analysis(t_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
+                counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=0.5)
                 undivided_details.append({
                     'title': t_title,
                     'analysis': a,
@@ -677,6 +683,7 @@ def run():
             st.session_state['macroetym_results'] = {
                 'mode': 'undivided',
                 'grouping': selected_grouping,
+                'exclude_stopwords': exclude_stopwords,
                 'overall_counts_list': overall_counts_list,
                 'undivided_details': undivided_details,
             }
