@@ -42,5 +42,24 @@ def test_an_not_kartvelian_and_cli_features(tmp_path):
     assert html_file.exists()
     html_content = html_file.read_text(encoding='utf-8')
     assert 'class="etym-details"' in html_content
+    assert 'clean-reading-view' in html_content
     assert 'data-subfamily="Germanic"' in html_content
     assert 'data-subfamily="Latinate"' in html_content
+
+def test_etymological_depths():
+    runner = CliRunner()
+    # Medium 2 should distinguish French and Latin
+    res_m2 = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'medium2'])
+    assert res_m2.exit_code == 0
+    assert 'French' in res_m2.output
+    assert 'Latin' in res_m2.output
+
+    # Deep should include Indo-European (Proto-Indo-European)
+    res_deep = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'deep'])
+    assert res_deep.exit_code == 0
+    assert 'Indo-European' in res_deep.output
+
+    # Shallow should run cleanly
+    res_shallow = runner.invoke(cli, ['moby-dick', '--truncate', '2000', '--depth', 'shallow'])
+    assert res_shallow.exit_code == 0
+    assert 'Germanic' in res_shallow.output

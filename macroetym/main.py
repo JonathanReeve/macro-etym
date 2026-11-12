@@ -146,6 +146,9 @@ class Analysis():
         "Germanic": "#1f77b4",     # Muted blue
         "Latinate": "#ff7f0e",     # Safety orange
         "Italic": "#ff7f0e",       # Safety orange
+        "French": "#e6550d",       # Deep orange-red (Medium 2 French-mediated)
+        "Latin": "#fd8d3c",        # Warm amber-orange (Medium 2 direct Latin)
+        "Other Romance": "#fdae6b",# Light orange (Italian/Spanish/Portuguese)
         "Indo-Aryan": "#2ca02c",   # Cooked asparagus green
         "Iranian": "#d62728",      # Brick red
         "Hellenic": "#9467bd",     # Muted purple
@@ -154,11 +157,22 @@ class Analysis():
         "Semitic": "#17becf",      # Cyan
         "Sinitic": "#bcbd22",      # Olive
         "Japonic": "#7f7f7f",      # Middle gray
-        "Indigenous American": "#e6550d", # Burnt orange
+        "Indigenous American": "#1b9e77", # Teal green
+        "Indo-European": "#393b79",# Deep indigo (for Deep PIE root)
         "Proto-Language": "#7f7f7f", # Middle gray
         "Unclassified": "#9ca3af", # Neutral gray
     }
-    DESIRED_SUBFAMILIES = {"Germanic", "Latinate", "Italic", "Indo-Aryan", "Iranian", "Hellenic", "Celtic", "Balto-Slavic", "Semitic", "Sinitic", "Japonic", "Uralic", "Turkic", "Austronesian", "Dravidian", "Afroasiatic"}
+    GALLO_ROMANCE_LANGS = {
+        'fra', 'fr', 'fro', 'frm', 'xno', 'nrf', 'pcd', 'wa', 'pro', 'oc', 'fro-nor',
+        'French', 'Old French', 'Middle French', 'Anglo-Norman', 'Norman', 'Picard', 'Walloon',
+        'Occitan', 'Old Provençal', 'Franco-Provençal', 'Bourguignon'
+    }
+    LATIN_PROPER_LANGS = {
+        'lat', 'la', 'itc-pro', 'itc-ola', 'la-lat', 'la-med', 'la-vul', 'la-new', 'la-ecc',
+        'LL.', 'LL', 'VL.', 'VL', 'ML.', 'ML', 'NL.', 'NL',
+        'Latin', 'Late Latin', 'Vulgar Latin', 'Medieval Latin', 'New Latin', 'Old Latin', 'Proto-Italic'
+    }
+    DESIRED_SUBFAMILIES = {"Germanic", "Latinate", "Italic", "French", "Latin", "Other Romance", "Indo-Aryan", "Iranian", "Hellenic", "Celtic", "Balto-Slavic", "Semitic", "Sinitic", "Japonic", "Uralic", "Turkic", "Austronesian", "Dravidian", "Afroasiatic"}
     MANUAL_SUBFAMILY_MAP = {
         # Germanic
         'eng': 'Germanic', 'en': 'Germanic', 'enm': 'Germanic', 'ang': 'Germanic', 'ang-ang': 'Germanic', 'ang-ws': 'Germanic',
@@ -350,7 +364,7 @@ class Analysis():
         'NUM': {'num', 'adj', 'noun', 'det'},
     }
 
-    def __init__(self, text, lang='auto', conn=None, current=False, progress_callback=None, show_progress=True):
+    def __init__(self, text, lang='auto', conn=None, current=False, depth='medium', progress_callback=None, show_progress=True):
         self.text = text
         if not lang or lang == 'auto':
             lang = detect_language(text)
@@ -358,6 +372,9 @@ class Analysis():
         self.conn = conn
         self.c = self.conn.cursor()
         self.current = current
+        if current and depth == 'medium':
+            depth = 'shallow'
+        self.depth = depth
         self.progress_callback = progress_callback
         self.show_progress = show_progress
         self.language_counts = Counter()
@@ -657,8 +674,8 @@ class Analysis():
                                 src_lang = args.get('2')
                                 term = args.get('3')
                                 if src_lang and src_lang not in target_langs and not src_lang.startswith(':') and ':' not in src_lang and '<' not in src_lang:
-                                    # Stop adding speculative deeper non-Germanic/non-Romance derivations after Proto-Germanic
-                                    if any(g in tmpl_chain_steps for g in ('gem-pro', 'gmw-pro', 'gmq-pro')) and src_lang not in ('gem-pro', 'gmw-pro', 'gmq-pro', 'ine-pro') and src_lang not in self.ROMANCE_LANGS:
+                                    # Stop adding speculative deeper non-Germanic/non-Romance derivations after Proto-Germanic (unless depth == 'deep')
+                                    if self.depth != 'deep' and any(g in tmpl_chain_steps for g in ('gem-pro', 'gmw-pro', 'gmq-pro')) and src_lang not in ('gem-pro', 'gmw-pro', 'gmq-pro', 'ine-pro') and src_lang not in self.ROMANCE_LANGS:
                                         pass
                                     elif src_lang not in tmpl_chain_steps:
                                         tmpl_chain_steps.append(src_lang)
@@ -746,27 +763,56 @@ class Analysis():
 
     def _get_ultimate_etymology(self, chains):
         """
-        Given a list of etymology chains, find the best one.
-        Ignore internal historical stages of the text's target language unless the chain is purely inherited
-        within the target language's historical stages (e.g. English < Middle English < Old English).
-        If the primary chain passes through a Romance language (Latin, Old French, etc.) for non-Romance target texts,
-        stop derivation at the Romance stage to reflect Latinate macro-etymological origin.
+        Given a list of etymology chains, find the best one according to self.depth:
+        - 'shallow' (Shallow / Modern): stops at the first immediate parent stage (e.g. Middle English `enm`),
+          without tracing further to Old French or Old English.
+        - 'medium' (Medium / Medieval, default): stops at Romance/Latin stages for non-Romance texts and strips PIE,
+          preserving the classic Germanic vs. Latinate macro-etymological distinction.
+        - 'medium2' (Medium 2 / Romance Granularity): stops at the first Romance stage (e.g. Old French/Anglo-Norman)
+          if French-mediated, or Latin if borrowed directly from Latin, so French and Latin can be distinguished.
+        - 'deep' (Deep / Antiquity): traces all the way to the deepest ancestor (e.g. Proto-Indo-European `ine-pro`,
+          Sanskrit, etc.) without stripping PIE or stopping at Romance stages.
         """
         if not chains:
             return None
 
-        # Ignore internal historical stages of target language
+        if self.depth == 'shallow':
+            steps = [s for s in chains[0].split(' > ') if s]
+            # Filter out any accidental PIE root prefix at index 0 if there is a real historical stage after it
+            non_pie = [s for s in steps if s not in ('ine-pro', 'Proto-Indo-European')]
+            if non_pie:
+                return non_pie[0]
+            return steps[0] if steps else None
+
+        if self.depth == 'deep':
+            steps = [s for s in chains[0].split(' > ') if s]
+            # If 'ine-pro' was placed at the beginning of the chain by a {{root}} template, move it to the end (deepest ancestor)
+            if len(steps) > 1 and steps[0] in ('ine-pro', 'Proto-Indo-European'):
+                pie_lang = steps[0]
+                rest = [s for s in steps[1:] if s not in ('ine-pro', 'Proto-Indo-European')]
+                steps = rest + [pie_lang]
+            return ' > '.join(steps) if steps else None
+
+        # Ignore internal historical stages of target language for medium / medium2
         ignore_langs = self.INTERNAL_STAGES.get(self.lang, {self.lang}) if not self.current else set()
 
         def process_chain(chain):
             steps = [s for s in chain.split(' > ') if s]
+            # Remove leading PIE root tag if followed by concrete historical stages
+            while len(steps) > 1 and steps[0] in ('ine-pro', 'Proto-Indo-European'):
+                steps.pop(0)
             while len(steps) > 1 and steps[-1] in ('ine-pro', 'Proto-Indo-European'):
                 steps.pop()
-            # For English/non-Romance text, if the chain passes through a Romance language, stop at the deepest Romance stage
+            # For English/non-Romance text, if the chain passes through a Romance language:
             if self.lang in ('eng', 'en') or self.lang not in ('fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt', 'lat', 'la', 'ron', 'ro', 'cat', 'ca'):
                 romance_indices = [idx for idx, lang in enumerate(steps) if lang in self.ROMANCE_LANGS and lang not in ignore_langs]
                 if romance_indices:
-                    return ' > '.join(steps[:romance_indices[-1] + 1]), True
+                    if self.depth == 'medium2':
+                        # Stop at the FIRST Romance stage (e.g. Old French/Anglo-Norman if French-mediated, or Latin if direct)
+                        return ' > '.join(steps[:romance_indices[0] + 1]), True
+                    else:
+                        # Stop at the deepest Romance stage
+                        return ' > '.join(steps[:romance_indices[-1] + 1]), True
             # Check if it has a non-ignored language
             has_external = any(lang not in ignore_langs for lang in steps)
             return ' > '.join(steps), has_external
@@ -922,6 +968,9 @@ class Analysis():
             'Germanic': 'Indo-European',
             'Latinate': 'Indo-European',
             'Italic': 'Indo-European',
+            'French': 'Indo-European',
+            'Latin': 'Indo-European',
+            'Other Romance': 'Indo-European',
             'Hellenic': 'Indo-European',
             'Celtic': 'Indo-European',
             'Balto-Slavic': 'Indo-European',
@@ -1004,6 +1053,14 @@ class Analysis():
     def _get_subfamily(self, lang_code):
         if not lang_code:
             return "Unclassified"
+
+        if self.depth == 'medium2':
+            if lang_code in self.GALLO_ROMANCE_LANGS:
+                return "French"
+            if lang_code in self.LATIN_PROPER_LANGS:
+                return "Latin"
+            if lang_code in self.ROMANCE_LANGS:
+                return "Other Romance"
 
         if lang_code in self.MANUAL_SUBFAMILY_MAP:
             return self.MANUAL_SUBFAMILY_MAP[lang_code]
@@ -1175,12 +1232,13 @@ class Analysis():
                 etym_explanation_html = f"<div><em>Origin: {self._get_language_name(ultimate_lang)} ({subfamily})</em></div>"
 
             badge_text = f"{subfamily}" if not extra_label else f"{subfamily} ({extra_label})"
+            tooltip = f"{subfamily} — {self._get_language_name(ultimate_lang)} ({readable_chain})"
             return (
-                f'<details class="etym-details" style="border-color: {bg_color};" '
+                f'<details class="etym-details" style="--etym-color: {bg_color}; border-color: {bg_color};" '
                 f'data-subfamily="{html_lib.escape(subfamily)}" data-top-family="{html_lib.escape(top_fam)}" '
                 f'data-origin-lang="{html_lib.escape(self._get_language_name(ultimate_lang))}" '
                 f'data-chain="{html_lib.escape(chain_raw)}">'
-                f'<summary class="etym-summary"><span><strong>{html_lib.escape(text)}</strong></span>'
+                f'<summary class="etym-summary" title="{html_lib.escape(tooltip)}"><span class="etym-word"><strong>{html_lib.escape(text)}</strong></span>'
                 f'<span class="etym-badge" style="background-color: {bg_color};">{html_lib.escape(badge_text)}</span></summary>'
                 f'<div class="etym-body" style="border-left: 4px solid {bg_color};">'
                 f'<div><strong>Word:</strong> {html_lib.escape(text)} (Lemma: <code>{html_lib.escape(token.lemma_)}</code>, POS: <code>{html_lib.escape(token.pos_)}</code>)</div>'
@@ -1193,10 +1251,11 @@ class Analysis():
         elif self.is_word_token(token):
             bg_color = self.FAMILY_COLORS.get("Unclassified", "#9ca3af")
             badge_text = "Unclassified" if not extra_label else f"Unclassified ({extra_label})"
+            tooltip = "Unclassified (no etymological chain found in database)"
             return (
-                f'<details class="etym-details" style="border-color: {bg_color};" '
+                f'<details class="etym-details" style="--etym-color: {bg_color}; border-color: {bg_color};" '
                 f'data-subfamily="Unclassified" data-top-family="Unclassified" data-origin-lang="Unclassified">'
-                f'<summary class="etym-summary"><span><strong>{html_lib.escape(text)}</strong></span>'
+                f'<summary class="etym-summary" title="{html_lib.escape(tooltip)}"><span class="etym-word"><strong>{html_lib.escape(text)}</strong></span>'
                 f'<span class="etym-badge" style="background-color: {bg_color};">{html_lib.escape(badge_text)}</span></summary>'
                 f'<div class="etym-body" style="border-left: 4px solid {bg_color};">'
                 f'<div><strong>Word:</strong> {html_lib.escape(text)} (Lemma: <code>{html_lib.escape(token.lemma_)}</code>, POS: <code>{html_lib.escape(token.pos_)}</code>)</div>'
@@ -1207,30 +1266,68 @@ class Analysis():
             return f'<span>{html_lib.escape(text)}</span>'
 
     @classmethod
-    def wrap_annotated_html_document(cls, body_html, title="Annotated Text"):
+    def wrap_annotated_html_document(cls, body_html, title="Annotated Text", default_clean_view=True, show_toolbar=True):
         import html as html_lib
+        body_class = "clean-reading-view" if default_clean_view else ""
+        checked_attr = "checked" if default_clean_view else ""
+        toolbar_html = ""
+        if show_toolbar:
+            legend_items = []
+            for fam, col in [
+                ("Germanic", cls.FAMILY_COLORS["Germanic"]),
+                ("Latinate / Romance", cls.FAMILY_COLORS["Latinate"]),
+                ("Hellenic", cls.FAMILY_COLORS["Hellenic"]),
+                ("Celtic", cls.FAMILY_COLORS["Celtic"]),
+                ("Semitic", cls.FAMILY_COLORS["Semitic"]),
+                ("Unclassified", cls.FAMILY_COLORS["Unclassified"]),
+            ]:
+                legend_items.append(
+                    f'<span class="legend-item"><span class="legend-dot" style="background:{col};"></span>{html_lib.escape(fam)}</span>'
+                )
+            legend_html = "".join(legend_items)
+            toolbar_html = f"""
+<div class="etym-toolbar">
+  <label class="etym-switch-label" title="Switch between Clean Reading View (colored words with hover tooltips) and Badge Box View (explicit family tags next to every word)">
+    <input type="checkbox" id="cleanViewToggle" {checked_attr} onchange="document.body.classList.toggle('clean-reading-view', this.checked)">
+    <span><strong>Clean Reading View</strong> (color-coded words, hover for family, click for details)</span>
+  </label>
+  <div class="etym-legend">{legend_html}</div>
+</div>"""
+
         return f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <title>{html_lib.escape(title)}</title>
 <style>
-body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; font-size: 1.02em; color: #212529; background: transparent; margin: 0; padding: 10px; }}
-.etym-details {{ display: inline-block; border-radius: 5px; padding: 2px 6px; margin: 2px 1px; border: 1px solid rgba(0,0,0,0.15); background: #ffffff; transition: all 0.2s ease; vertical-align: baseline; }}
-.etym-details[open] {{ display: block; margin: 10px 0; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }}
+body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; font-size: 1.04em; color: #212529; background: transparent; margin: 0; padding: 10px; }}
+.etym-toolbar {{ position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(4px); border-bottom: 1px solid #e5e7eb; padding: 8px 12px; margin: -10px -10px 12px -10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.88em; }}
+.etym-switch-label {{ cursor: pointer; display: inline-flex; align-items: center; gap: 8px; user-select: none; color: #1f2937; }}
+.etym-switch-label input {{ cursor: pointer; width: 16px; height: 16px; accent-color: #1f77b4; }}
+.etym-legend {{ display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.9em; color: #4b5563; }}
+.legend-item {{ display: inline-flex; align-items: center; gap: 4px; }}
+.legend-dot {{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }}
+.etym-details {{ display: inline-block; border-radius: 5px; padding: 2px 6px; margin: 2px 1px; border: 1px solid rgba(0,0,0,0.15); background: #ffffff; transition: all 0.15s ease; vertical-align: baseline; }}
+.etym-details[open] {{ display: block !important; margin: 10px 0 !important; padding: 6px 10px !important; background: #ffffff !important; border: 1px solid var(--etym-color, #ccc) !important; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }}
 .etym-summary {{ cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; user-select: none; list-style: none; }}
 .etym-summary::-webkit-details-marker {{ display: none; }}
 .etym-badge {{ font-size: 0.72em; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: #ffffff; text-transform: uppercase; letter-spacing: 0.4px; }}
 .etym-body {{ margin-top: 8px; padding: 10px 14px; background: #f8f9fa; border-radius: 4px; font-size: 0.92em; line-height: 1.5; color: #212529; }}
-.etym-passage-para {{ margin-bottom: 1em; }}
+/* Clean Reading View styles */
+body.clean-reading-view {{ line-height: 1.85; font-size: 1.08em; }}
+body.clean-reading-view .etym-details:not([open]) {{ border: none; background: transparent; padding: 0; margin: 0; border-radius: 0; }}
+body.clean-reading-view .etym-details:not([open]) .etym-badge {{ display: none; }}
+body.clean-reading-view .etym-details:not([open]) .etym-word strong {{ color: var(--etym-color, #212529); font-weight: 600; border-bottom: 1.5px dotted transparent; transition: border-color 0.15s ease, background-color 0.15s ease; }}
+body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ border-bottom-color: var(--etym-color, #212529); background-color: rgba(0,0,0,0.04); border-radius: 3px; }}
 </style>
 </head>
-<body>
+<body class="{body_class}">
+{toolbar_html}
 <div>{body_html}</div>
 </body>
 </html>"""
 
-    def render_annotated_html(self, tokens=None, title="Annotated Text"):
+    def render_annotated_html(self, tokens=None, title="Annotated Text", default_clean_view=True, show_toolbar=True):
         """
         Renders the full document (or a slice of tokens) as a standalone HTML string with expandable etymology cards.
         """
@@ -1249,7 +1346,12 @@ body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; fon
                     html_parts.append('<br><br>')
                 else:
                     html_parts.append(token.whitespace_)
-        return self.wrap_annotated_html_document("".join(html_parts), title=title)
+        return self.wrap_annotated_html_document(
+            "".join(html_parts),
+            title=title,
+            default_clean_view=default_clean_view,
+            show_toolbar=show_toolbar
+        )
 
     def get_latinate_passage_extremes(self, min_words=25):
         """
@@ -1318,7 +1420,7 @@ body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; fon
             for t in classified_toks:
                 ult = self.ultimate_etymologies[t.i].split(' > ')[-1]
                 sf = self._get_subfamily(ult)
-                if sf in ('Latinate', 'Italic'):
+                if sf in ('Latinate', 'Italic', 'French', 'Latin', 'Other Romance'):
                     latinate_cnt += 1
                 elif sf == 'Germanic':
                     germanic_cnt += 1
@@ -1328,7 +1430,9 @@ body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; fon
                 'index': idx + 1,
                 'tokens': p_toks,
                 'text': "".join(t.text_with_ws for t in p_toks).strip(),
-                'html': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}"),
+                'html': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True),
+                'html_clean': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True),
+                'html_badges': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=False),
                 'word_count': len(word_toks),
                 'classified_count': len(classified_toks),
                 'latinate_count': latinate_cnt,
@@ -1354,7 +1458,7 @@ body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; fon
         """
         if common_families is None:
             if self.lang in ('eng', 'en', 'deu', 'de', 'nld', 'nl', 'fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt'):
-                common_families = {'Germanic', 'Latinate', 'Italic'}
+                common_families = {'Germanic', 'Latinate', 'Italic', 'French', 'Latin', 'Other Romance', 'Indo-European'}
             elif self.lang in ('jpn', 'ja', 'zho', 'zh'):
                 common_families = {'Japonic', 'Sinitic'}
             else:
@@ -1433,8 +1537,11 @@ body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; fon
         help="Show words classified into uncommon language families or left unclassified.")
 @click.option('--affixes', is_flag=True, help="Don't ignore affixes. "
               "Default is to ignore them.")
+@click.option('--depth', type=click.Choice(['shallow', 'medium', 'medium2', 'deep']), default='medium',
+        help="Etymological depth: 'shallow' (Modern, stops at Middle English), 'medium' (Medieval, default Germanic vs. Latinate), "
+             "'medium2' (Romance Granularity, distinguishes French vs. Latin), or 'deep' (Antiquity, traces to PIE/Sanskrit).")
 @click.option('--current', is_flag=True, help="Don't ignore current language "
-              "and its middle variants. Default is to ignore them.")
+              "and its middle variants (alias for --depth=shallow).")
 @click.option('-c', '--csv', is_flag=True, help="Print a machine-readable "
               "CSV instead of a pretty table.")
 @click.option('--chart', is_flag=True, help="Make a pretty graph of the "
@@ -1444,7 +1551,7 @@ body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; fon
               help="Set the logging level.")
 @click.option('--verbose', is_flag=True, help="Enable verbose output (alias for --debug=debug).", hidden=True)
 def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divide,
-        html_out, passages, uncommon, affixes, current, csv, chart, debug, verbose):
+        html_out, passages, uncommon, affixes, depth, current, csv, chart, debug, verbose):
     """
     Analyzes a text(s) for the etymologies of its words, and tallies the words
     by origin language, macro subfamily, and top-level language family.
@@ -1539,7 +1646,7 @@ def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divi
         if item.get('divided'):
             for seg in item['segments']:
                 seg_label = f"{display_name} - {seg['title']}" if len(filenames) > 1 else seg['title']
-                analysis = Analysis(seg['text'], target_lang, conn, current=current, show_progress=not csv)
+                analysis = Analysis(seg['text'], target_lang, conn, current=current, depth=depth, show_progress=not csv)
                 analyzed_objects.append((seg_label, analysis))
                 if granularity == 'top':
                     cumulative_stats[seg_label] = analysis.get_top_family_counts()
@@ -1551,7 +1658,7 @@ def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divi
                 else:
                     cumulative_stats[seg_label] = analysis.get_subfamily_counts()
         else:
-            analysis = Analysis(item['text'], target_lang, conn, current=current, show_progress=not csv)
+            analysis = Analysis(item['text'], target_lang, conn, current=current, depth=depth, show_progress=not csv)
             analyzed_objects.append((display_name, analysis))
             if granularity == 'top':
                 cumulative_stats[display_name] = analysis.get_top_family_counts()
