@@ -241,6 +241,13 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
             st.plotly_chart(fig_bar, use_container_width=True, key=f"subfam_bar_{t_title}")
 
         with col_tree:
+            exclude_stops = st.toggle(
+                "Exclude common stopwords in Word Clouds",
+                value=False,
+                key=f"wc_stops_{t_title}",
+                help="Turn on to hide high-frequency function words (like 'the', 'of', 'and', 'to') so content words stand out inside each language's word cloud in the Phylogenetic Hierarchy."
+            )
+            word_clouds = a_obj.get_language_word_clouds(exclude_stopwords=exclude_stops, max_words=35)
             tree_df = family_stats.copy()
             tree_df['Top Family'] = tree_df['top_family'].fillna('Unclassified').apply(lambda x: f"Family: {x}")
             tree_df['Macro Subfamily'] = tree_df['subfamily'].fillna('Unclassified').apply(lambda x: f"Subfamily: {x}")
@@ -253,9 +260,37 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
                 values='Count',
                 color='subfamily',
                 color_discrete_map=FAMILY_COLORS,
-                title="Phylogenetic Hierarchy (Top Family → Subfamily → Specific Origin)"
+                title="Phylogenetic Hierarchy & Word Clouds (Click any language to zoom in)"
             )
-            fig_tree.update_traces(root_color="lightgrey")
+            tr = fig_tree.data[0]
+            parent_ids = set(tr.parents)
+            custom_texts = []
+            custom_hovers = []
+            for node_id, label in zip(tr.ids, tr.labels):
+                if node_id in parent_ids:
+                    custom_texts.append(f"<b>{label}</b>")
+                    custom_hovers.append(f"<b>{label}</b>")
+                else:
+                    wc_info = word_clouds.get(label, {})
+                    cloud_html = wc_info.get('cloud_html', '')
+                    pct = wc_info.get('pct', 0.0)
+                    cnt = wc_info.get('count', 0)
+                    hover_sum = wc_info.get('hover_summary', '')
+                    if cloud_html:
+                        custom_texts.append(f"<b>{label} ({pct:.1f}%)</b><br><br>{cloud_html}")
+                    else:
+                        custom_texts.append(f"<b>{label} ({pct:.1f}%)</b>")
+                    custom_hovers.append(
+                        f"<b>{label}</b> ({cnt} words, {pct:.1f}%)<br><b>Top words:</b> {hover_sum}"
+                    )
+
+            fig_tree.update_traces(
+                root_color="lightgrey",
+                text=custom_texts,
+                textinfo="text",
+                hovertext=custom_hovers,
+                hovertemplate="%{hovertext}<extra></extra>"
+            )
             fig_tree.update_layout(margin=dict(t=50, l=25, r=25, b=25))
             st.plotly_chart(fig_tree, use_container_width=True, key=f"treemap_{t_title}")
 

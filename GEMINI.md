@@ -102,8 +102,8 @@ This upgrade will make the tool dramatically more accurate and capable of handli
     - Exclude silent `dercat`/`inhcat`/`borcat` category templates from overriding chronological `inh`/`der`/`bor` steps (fixing *field*, *he*, *each*, *right*, *family* showing up as `Proto-West Germanic` or `Proto-Italic` at Medieval depth).
     - Strip `ine-pro` (`Proto-Indo-European`) and `gmw-pro`/`gem-pro` across the full chain at Medieval depth (fixing *be*, *is*, *was*, *were*, *cooled* showing up as `Proto-Indo-European` at Medieval depth).
     - Ensure `Proto-Indo-European` is never placed in a redundant `Subfamily: Indo-European` sibling of `Germanic` and `Latinate` in the Phylogenetic Hierarchy treemap.
-- [ ] **Word Clouds Inside Phylogenetic Hierarchy**:
-  - [ ] Explore and add frequency-sized word clouds inside each language / family in the Phylogenetic Hierarchy visualization (e.g., showing the most frequent words traced to *Old English*, *Old French*, *Latin*, etc., sized by their frequency in the text).
+- [x] **Word Clouds Inside Phylogenetic Hierarchy**:
+  - [x] Explore and add frequency-sized word clouds inside each language / family in the Phylogenetic Hierarchy visualization (e.g., showing the most frequent words traced to *Old English*, *Old French*, *Latin*, etc., sized by their frequency in the text, with an optional toggle to exclude common stopwords).
 
 
 # Building and Running

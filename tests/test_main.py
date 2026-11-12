@@ -104,3 +104,10 @@ def test_em_dashes_and_indigenous_american():
     assert words_resolved["right"][0] == "Old English"
     fstats = a.get_family_stats()
     assert "Indo-European" not in fstats["subfamily"].tolist()
+    wc_all = a.get_language_word_clouds(exclude_stopwords=False)
+    assert "Old English" in wc_all
+    assert "fields" in wc_all["Old English"]["cloud_html"]
+    assert "font-size:" in wc_all["Old English"]["cloud_html"]
+    wc_nostop = a.get_language_word_clouds(exclude_stopwords=True)
+    assert "fields" in wc_nostop["Old English"]["cloud_html"]
+    assert ">in<" not in wc_nostop["Old English"]["cloud_html"]

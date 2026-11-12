@@ -1164,6 +1164,8 @@ class Analysis():
                 token_info = dict(info)
                 token_info['word'] = token.text
                 token_info['lemma'] = clean_lemma
+                token_info['is_stop'] = token.is_stop
+                token_info['pos'] = token.pos_
                 self.family_paths.append(token_info)
 
         if self.progress_callback:
@@ -1389,6 +1391,93 @@ class Analysis():
             
         df = pd.DataFrame(rows)
         return df
+
+    def get_language_word_clouds(self, exclude_stopwords=False, max_words=35):
+        """
+        Builds frequency-scaled word cloud HTML snippets and hover summaries for each
+        Origin Language node in the Phylogenetic Hierarchy treemap.
+        Returns a dict keyed by Origin Language name -> {'cloud_html': str, 'hover_summary': str, 'count': int, 'pct': float}.
+        """
+        import math
+        import html as html_lib
+        if not self.family_paths:
+            return {}
+
+        total_tokens = len(self.family_paths)
+        lang_word_counts = {}
+        lang_total_counts = Counter()
+
+        for fp in self.family_paths:
+            orig_lang = self._get_language_name(fp.get('ultimate_lang'))
+            lang_total_counts[orig_lang] += 1
+            if exclude_stopwords and fp.get('is_stop'):
+                continue
+            raw_w = fp.get('word', '')
+            if not raw_w:
+                continue
+            norm_w = raw_w if fp.get('pos') == 'PROPN' else raw_w.lower()
+            if orig_lang not in lang_word_counts:
+                lang_word_counts[orig_lang] = Counter()
+            lang_word_counts[orig_lang][norm_w] += 1
+
+        result = {}
+        for orig_lang, total_cnt in lang_total_counts.items():
+            w_counter = lang_word_counts.get(orig_lang, Counter())
+            top_items = w_counter.most_common(max_words)
+            pct = (total_cnt / total_tokens) * 100.0 if total_tokens else 0.0
+            if not top_items:
+                result[orig_lang] = {
+                    'cloud_html': '',
+                    'hover_summary': 'No words',
+                    'count': total_cnt,
+                    'pct': pct,
+                }
+                continue
+
+            hover_summary = ", ".join(f"{html_lib.escape(w)} ({c})" for w, c in top_items[:15])
+            max_c = top_items[0][1]
+            min_c = top_items[-1][1]
+
+            # Arrange words in a centered cloud order (largest words toward the middle, medium/smaller around them)
+            cloud_ordered = []
+            for idx, item in enumerate(top_items):
+                if idx % 2 == 0:
+                    cloud_ordered.append(item)
+                else:
+                    cloud_ordered.insert(0, item)
+
+            lines = []
+            cur_line = []
+            cur_chars = 0
+            target_line_chars = max(18, min(42, int(math.sqrt(len(cloud_ordered)) * 7)))
+
+            for w, c in cloud_ordered:
+                if max_c > min_c:
+                    ratio = (math.sqrt(c) - math.sqrt(min_c)) / (math.sqrt(max_c) - math.sqrt(min_c))
+                else:
+                    ratio = 0.5
+                font_px = int(round(11 + ratio * 17))
+                esc_w = html_lib.escape(w)
+                if ratio >= 0.55:
+                    span = f'<span style="font-size:{font_px}px"><b>{esc_w}</b></span>'
+                else:
+                    span = f'<span style="font-size:{font_px}px">{esc_w}</span>'
+                cur_line.append(span)
+                cur_chars += len(w) + 1
+                if cur_chars >= target_line_chars:
+                    lines.append("  ".join(cur_line))
+                    cur_line = []
+                    cur_chars = 0
+            if cur_line:
+                lines.append("  ".join(cur_line))
+
+            result[orig_lang] = {
+                'cloud_html': "<br>".join(lines),
+                'hover_summary': hover_summary,
+                'count': total_cnt,
+                'pct': pct,
+            }
+        return result
 
     def get_subfamily_counts(self):
         """
