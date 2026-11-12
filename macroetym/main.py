@@ -200,8 +200,44 @@ class Analysis():
         "Arabic": "#0d9488",            # Teal
         "Hebrew": "#14b8a6",            # Light teal
         "Proto-Language": "#7f7f7f",    # Middle gray
+        "Other": "#64748b",             # Slate gray for collapsed minor categories
         "Unclassified": "#9ca3af",      # Neutral gray
     }
+
+    @classmethod
+    def collapse_small_categories_with_details(cls, counts_dict, min_pct=0.5):
+        """
+        Collapses categories with percentage < min_pct into 'Other'.
+        Returns (collapsed_dict, other_details_str) where other_details_str lists the collapsed categories.
+        """
+        if not counts_dict or min_pct <= 0:
+            return dict(counts_dict), ""
+        kept = {}
+        collapsed_items = []
+        other_sum = 0.0
+        for cat, pct in counts_dict.items():
+            if pct < min_pct and cat != "Other":
+                other_sum += pct
+                collapsed_items.append((cat, pct))
+            else:
+                kept[cat] = pct
+        if not kept and collapsed_items:
+            # Fallback if all categories were below threshold
+            return dict(counts_dict), ""
+        if collapsed_items:
+            kept["Other"] = kept.get("Other", 0.0) + other_sum
+            collapsed_items.sort(key=lambda x: -x[1])
+            details_str = ", ".join(f"{c} ({p:.2f}%)" for c, p in collapsed_items)
+            return kept, details_str
+        return kept, ""
+
+    @classmethod
+    def collapse_small_categories(cls, counts_dict, min_pct=0.5):
+        """
+        Collapses categories with percentage < min_pct into 'Other'.
+        """
+        collapsed, _ = cls.collapse_small_categories_with_details(counts_dict, min_pct=min_pct)
+        return collapsed
 
     @classmethod
     def get_category_color(cls, category_name, fallback_subfamily=None):
@@ -460,7 +496,7 @@ class Analysis():
         'NUM': {'num', 'adj', 'noun', 'det'},
     }
 
-    def __init__(self, text, lang='auto', conn=None, current=False, depth='medieval', grouping='subfamily', progress_callback=None, show_progress=True):
+    def __init__(self, text, lang='auto', conn=None, current=False, depth='medieval', grouping='subfamily', exclude_stopwords=False, progress_callback=None, show_progress=True):
         import re
         # Surround em-dashes, en-dashes, horizontal bars, and double-hyphens with spaces so SpaCy tokenizes words on either side
         self.text = re.sub(r'[ \t]*([—–―]+|--+)[ \t]*', r' \1 ', text) if isinstance(text, str) else text
@@ -470,6 +506,7 @@ class Analysis():
         self.conn = conn
         self.c = self.conn.cursor()
         self.current = current
+        self.exclude_stopwords = exclude_stopwords
         # Normalize depth aliases
         depth_aliases = {
             'shallow': 'modern',
@@ -1070,7 +1107,7 @@ class Analysis():
 
         tokens_to_process = [
             token for token in self.doc 
-            if not token.is_punct and (token.is_alpha or (len(token.text) > 1 and token.text.rstrip('.').isalpha()) or any('\u4e00' <= c <= '\u9fff' or '\u3040' <= c <= '\u30ff' for c in token.text))
+            if self.is_word_token(token)
         ]
         
         # Extract unique (word, pos) pairs for lemmas and raw words to resolve
@@ -1392,7 +1429,7 @@ class Analysis():
         df = pd.DataFrame(rows)
         return df
 
-    def get_language_word_clouds(self, exclude_stopwords=False, max_words=35):
+    def get_language_word_clouds(self, exclude_stopwords=None, max_words=32):
         """
         Builds frequency-scaled word cloud HTML snippets and hover summaries for each
         Origin Language node in the Phylogenetic Hierarchy treemap.
@@ -1402,6 +1439,8 @@ class Analysis():
         import html as html_lib
         if not self.family_paths:
             return {}
+        if exclude_stopwords is None:
+            exclude_stopwords = self.exclude_stopwords
 
         total_tokens = len(self.family_paths)
         lang_word_counts = {}
@@ -1423,9 +1462,9 @@ class Analysis():
         result = {}
         for orig_lang, total_cnt in lang_total_counts.items():
             w_counter = lang_word_counts.get(orig_lang, Counter())
-            top_items = w_counter.most_common(max_words)
             pct = (total_cnt / total_tokens) * 100.0 if total_tokens else 0.0
-            if not top_items:
+            all_top = w_counter.most_common(max_words)
+            if not all_top:
                 result[orig_lang] = {
                     'cloud_html': '',
                     'hover_summary': 'No words',
@@ -1434,45 +1473,75 @@ class Analysis():
                 }
                 continue
 
-            hover_summary = ", ".join(f"{html_lib.escape(w)} ({c})" for w, c in top_items[:15])
+            hover_summary = ", ".join(f"{html_lib.escape(w)} ({c})" for w, c in all_top[:15])
+
+            # Adapt word count and line width to tile share so boxes never overflow or shrink text to illegibility
+            if pct >= 30.0:
+                box_max_words = min(max_words, 26)
+                base_line_chars = 30
+                min_font, max_font = 13, 28
+            elif pct >= 8.0:
+                box_max_words = min(max_words, 18)
+                base_line_chars = 24
+                min_font, max_font = 12, 24
+            elif pct >= 2.0:
+                box_max_words = min(max_words, 11)
+                base_line_chars = 18
+                min_font, max_font = 12, 21
+            else:
+                box_max_words = min(max_words, 6)
+                base_line_chars = 14
+                min_font, max_font = 11, 17
+
+            top_items = all_top[:box_max_words]
             max_c = top_items[0][1]
             min_c = top_items[-1][1]
 
-            # Arrange words in a centered cloud order (largest words toward the middle, medium/smaller around them)
-            cloud_ordered = []
-            for idx, item in enumerate(top_items):
-                if idx % 2 == 0:
-                    cloud_ordered.append(item)
-                else:
-                    cloud_ordered.insert(0, item)
-
-            lines = []
-            cur_line = []
-            cur_chars = 0
-            target_line_chars = max(18, min(42, int(math.sqrt(len(cloud_ordered)) * 7)))
-
-            for w, c in cloud_ordered:
+            # Build styled word spans first (sorted descending by frequency)
+            styled_items = []
+            for w, c in top_items:
                 if max_c > min_c:
                     ratio = (math.sqrt(c) - math.sqrt(min_c)) / (math.sqrt(max_c) - math.sqrt(min_c))
                 else:
-                    ratio = 0.5
-                font_px = int(round(11 + ratio * 17))
+                    ratio = 0.55
+                font_px = int(round(min_font + ratio * (max_font - min_font)))
                 esc_w = html_lib.escape(w)
-                if ratio >= 0.55:
+                if ratio >= 0.48:
                     span = f'<span style="font-size:{font_px}px"><b>{esc_w}</b></span>'
                 else:
                     span = f'<span style="font-size:{font_px}px">{esc_w}</span>'
-                cur_line.append(span)
-                cur_chars += len(w) + 1
-                if cur_chars >= target_line_chars:
-                    lines.append("  ".join(cur_line))
+                styled_items.append((w, span))
+
+            # Group into lines, placing highest-frequency words on the widest middle lines
+            # and arranging within each line so the most prominent word sits in the horizontal center
+            raw_lines = []
+            cur_line = []
+            cur_chars = 0
+            for idx, (w, span) in enumerate(styled_items):
+                # Middle lines (containing the largest words) get full width; outer lines are slightly narrower for oval shape
+                line_limit = base_line_chars if len(raw_lines) < 2 else int(base_line_chars * 0.85)
+                if len(cur_line) % 2 == 0:
+                    cur_line.append(span)
+                else:
+                    cur_line.insert(0, span)
+                cur_chars += len(w) + 2
+                if cur_chars >= line_limit:
+                    raw_lines.append(" &nbsp; ".join(cur_line))
                     cur_line = []
                     cur_chars = 0
             if cur_line:
-                lines.append("  ".join(cur_line))
+                raw_lines.append(" &nbsp; ".join(cur_line))
+
+            # Interleave lines so the first (largest-word) lines sit vertically in the middle of the cloud
+            centered_lines = []
+            for idx, ln in enumerate(raw_lines):
+                if idx % 2 == 0:
+                    centered_lines.append(ln)
+                else:
+                    centered_lines.insert(0, ln)
 
             result[orig_lang] = {
-                'cloud_html': "<br>".join(lines),
+                'cloud_html': "<br>".join(centered_lines),
                 'hover_summary': hover_summary,
                 'count': total_cnt,
                 'pct': pct,
@@ -1506,19 +1575,24 @@ class Analysis():
         langs = [self._get_language_name(fp['ultimate_lang']) for fp in self.family_paths]
         return pd.Series(langs).value_counts(normalize=True).mul(100).to_dict()
 
-    def get_counts_by_grouping(self, grouping=None):
+    def get_counts_by_grouping(self, grouping=None, collapse_threshold=0.0):
         """
         Returns percentage counts according to the requested taxonomic grouping level:
         - 'language': individual origin languages (e.g. Old English, Old Norse, Old French, Latin)
         - 'top': higher-level language families (e.g. Indo-European, Afroasiatic, Sino-Tibetan)
         - 'subfamily' / 'family' (default): language branches/families (e.g. Germanic, Latinate, Hellenic)
+        If collapse_threshold > 0, categories with percentage < collapse_threshold are grouped into 'Other'.
         """
         grp = grouping or self.grouping
         if grp == 'language':
-            return self.get_language_counts_pct()
+            counts = self.get_language_counts_pct()
         elif grp == 'top':
-            return self.get_top_family_counts()
-        return self.get_subfamily_counts()
+            counts = self.get_top_family_counts()
+        else:
+            counts = self.get_subfamily_counts()
+        if collapse_threshold and collapse_threshold > 0:
+            return self.collapse_small_categories(counts, min_pct=collapse_threshold)
+        return counts
 
     def get_granular_stats_df(self):
         """
@@ -1541,6 +1615,8 @@ class Analysis():
         return grouped
 
     def is_word_token(self, token):
+        if self.exclude_stopwords and token.is_stop:
+            return False
         return not token.is_punct and not token.is_space and (
             token.is_alpha or (len(token.text) > 1 and token.text.rstrip('.').isalpha()) or any('\u4e00' <= c <= '\u9fff' or '\u3040' <= c <= '\u30ff' for c in token.text)
         )
@@ -1772,6 +1848,9 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
             sents = [s.strip() for s in re.split(r'[.!?]+(?:\s+|$)', text_str) if len(s.strip().split()) >= 2]
             return max(len(sents), 1 if len(toks) > 30 else 0)
 
+        eff_min_words = max(10, min_words // 2) if self.exclude_stopwords else min_words
+        eff_min_classified = 6 if self.exclude_stopwords else 15
+
         candidate_passages = []
         # If paragraph breaks exist and give multiple paragraphs, build 1-2 paragraph passages
         if len(paragraphs) >= 2:
@@ -1779,7 +1858,7 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
             while i < len(paragraphs):
                 p_toks = list(paragraphs[i])
                 j = i + 1
-                while (count_sentences(p_toks) < 2 or sum(1 for t in p_toks if self.is_word_token(t)) < min_words) and j < len(paragraphs):
+                while (count_sentences(p_toks) < 2 or sum(1 for t in p_toks if self.is_word_token(t)) < eff_min_words) and j < len(paragraphs):
                     p_toks = p_toks + list(paragraphs[j])
                     j += 1
                 candidate_passages.append(p_toks)
@@ -1794,18 +1873,18 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
                 if any(p in t.text for p in ('.', '!', '?')):
                     sent_enders += 1
                 word_cnt = sum(1 for tok in chunk if self.is_word_token(tok))
-                if sent_enders >= 3 and word_cnt >= min_words:
+                if sent_enders >= 3 and word_cnt >= eff_min_words:
                     candidate_passages.append(chunk)
                     chunk = []
                     sent_enders = 0
-            if chunk and sum(1 for tok in chunk if self.is_word_token(tok)) >= min_words // 2:
+            if chunk and sum(1 for tok in chunk if self.is_word_token(tok)) >= max(6, eff_min_words // 2):
                 candidate_passages.append(chunk)
 
         scored_passages = []
         for idx, p_toks in enumerate(candidate_passages):
             word_toks = [t for t in p_toks if self.is_word_token(t)]
             classified_toks = [t for t in word_toks if t.i in self.ultimate_etymologies]
-            if len(word_toks) < min_words or len(classified_toks) < 15 or count_sentences(p_toks) < 2:
+            if len(word_toks) < eff_min_words or len(classified_toks) < eff_min_classified or count_sentences(p_toks) < 2:
                 continue
             latinate_cnt = 0
             germanic_cnt = 0
@@ -1929,6 +2008,8 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
         help="Show words classified into uncommon language families or left unclassified.")
 @click.option('--affixes', is_flag=True, help="Don't ignore affixes. "
               "Default is to ignore them.")
+@click.option('--no-stopwords', '--exclude-stopwords', 'exclude_stopwords', is_flag=True,
+        help="Exclude common stopwords (function words like 'the', 'of', 'and') from all etymological statistics, charts, passages, and annotations.")
 @click.option('--depth', type=click.Choice(['modern', 'medieval', 'classical', 'deep']), default='medieval',
         help="Etymological depth (historical horizon): 'modern' (Late Medieval/Early Modern ~1100-1500+ CE, stops at Middle English), "
              "'medieval' (Early/High Medieval ~450-1350 CE, default, stops at Old English, Old Norse, Old French, or direct Latin), "
@@ -1945,7 +2026,7 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
               help="Set the logging level.")
 @click.option('--verbose', is_flag=True, help="Enable verbose output (alias for --debug=debug).", hidden=True)
 def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divide,
-        html_out, passages, uncommon, affixes, depth, current, csv, chart, debug, verbose):
+        html_out, passages, uncommon, affixes, exclude_stopwords, depth, current, csv, chart, debug, verbose):
     """
     Analyzes a text(s) for the etymologies of its words, and tallies the words
     by origin language, macro subfamily, and top-level language family.
@@ -2040,7 +2121,7 @@ def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divi
         if item.get('divided'):
             for seg in item['segments']:
                 seg_label = f"{display_name} - {seg['title']}" if len(filenames) > 1 else seg['title']
-                analysis = Analysis(seg['text'], target_lang, conn, current=current, depth=depth, grouping=granularity, show_progress=not csv)
+                analysis = Analysis(seg['text'], target_lang, conn, current=current, depth=depth, grouping=granularity, exclude_stopwords=exclude_stopwords, show_progress=not csv)
                 analyzed_objects.append((seg_label, analysis))
                 if granularity == 'all':
                     granular_dfs[seg_label] = analysis.get_granular_stats_df()
@@ -2048,7 +2129,7 @@ def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divi
                 else:
                     cumulative_stats[seg_label] = analysis.get_counts_by_grouping(granularity)
         else:
-            analysis = Analysis(item['text'], target_lang, conn, current=current, depth=depth, grouping=granularity, show_progress=not csv)
+            analysis = Analysis(item['text'], target_lang, conn, current=current, depth=depth, grouping=granularity, exclude_stopwords=exclude_stopwords, show_progress=not csv)
             analyzed_objects.append((display_name, analysis))
             if granularity == 'all':
                 granular_dfs[display_name] = analysis.get_granular_stats_df()

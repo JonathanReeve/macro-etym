@@ -111,3 +111,34 @@ def test_em_dashes_and_indigenous_american():
     wc_nostop = a.get_language_word_clouds(exclude_stopwords=True)
     assert "fields" in wc_nostop["Old English"]["cloud_html"]
     assert ">in<" not in wc_nostop["Old English"]["cloud_html"]
+
+
+def test_global_stopword_exclusion_and_collapse_other():
+    import sqlite3
+    from pathlib import Path
+    from macroetym.main import Analysis
+    db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    a_no_stops = Analysis(
+        "The sailors in the ships are in the royal palace of the sovereign.",
+        lang="eng",
+        conn=conn,
+        depth="medieval",
+        exclude_stopwords=True,
+        show_progress=False,
+    )
+    conn.close()
+    analyzed_words = {fp["word"].lower() for fp in a_no_stops.family_paths}
+    assert "the" not in analyzed_words
+    assert "in" not in analyzed_words
+    assert "of" not in analyzed_words
+    assert "sailors" in analyzed_words
+    assert "palace" in analyzed_words
+
+    # Test collapse_small_categories_with_details
+    sample_counts = {"Old English": 72.5, "Old French": 26.8, "Dutch": 0.4, "Arabic": 0.2, "Yiddish": 0.1}
+    collapsed, details = Analysis.collapse_small_categories_with_details(sample_counts, min_pct=0.5)
+    assert "Other" in collapsed
+    assert abs(collapsed["Other"] - 0.7) < 1e-6
+    assert "Dutch" not in collapsed
+    assert "Dutch (0.40%)" in details
