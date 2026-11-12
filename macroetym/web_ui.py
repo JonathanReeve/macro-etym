@@ -189,26 +189,23 @@ def render_passage_extremes_section(t_title, extremes, key_suffix=""):
         key=f"verbose_toggle_passages_{t_title}_{key_suffix}",
         help="Off by default (Clean Reading View: color-coded text with hover tooltips). Turn on to display boxed language/family badges on every word in the passages below."
     )
-    col_most, col_least = st.columns(2)
     most = extremes['most_latinate']
     least = extremes['least_latinate']
 
     most_html = most.get('html_badges', most['html']) if verbose_passages else most.get('html_clean', most['html'])
     least_html = least.get('html_badges', least['html']) if verbose_passages else least.get('html_clean', least['html'])
 
-    with col_most:
-        st.markdown(
-            f"**🔥 Most Latinate Passage** — **{most['latinate_pct']:.1f}% Latinate** "
-            f"({most['germanic_pct']:.1f}% Germanic, {most['word_count']} words)"
-        )
-        components.html(most_html, height=340, scrolling=True)
+    st.markdown(
+        f"**🔥 Most Latinate Passage** — **{most['latinate_pct']:.1f}% Latinate** "
+        f"({most['germanic_pct']:.1f}% Germanic, {most['word_count']} words)"
+    )
+    components.html(most_html, height=300, scrolling=True)
 
-    with col_least:
-        st.markdown(
-            f"**❄️ Least Latinate Passage** — **{least['latinate_pct']:.1f}% Latinate** "
-            f"({least['germanic_pct']:.1f}% Germanic, {least['word_count']} words)"
-        )
-        components.html(least_html, height=340, scrolling=True)
+    st.markdown(
+        f"**❄️ Least Latinate Passage** — **{least['latinate_pct']:.1f}% Latinate** "
+        f"({least['germanic_pct']:.1f}% Germanic, {least['word_count']} words)"
+    )
+    components.html(least_html, height=300, scrolling=True)
 
 def render_uncommon_families_section(t_title, uncommon_map):
     st.markdown(f"#### 🔍 Uncommon Language Families & Unclassified Words ({t_title})")
@@ -244,80 +241,107 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
     family_stats = a_obj.get_family_stats()
 
     if not family_stats.empty:
-        col_bar, col_tree = st.columns(2)
-        
-        with col_bar:
-            grp_counts = a_obj.get_counts_by_grouping()
-            axis_label = GROUPING_AXIS_LABELS.get(a_obj.grouping, "Category")
-            grp_df = pd.DataFrame([
-                {axis_label: k, 'Percentage': v} for k, v in grp_counts.items()
-            ])
-            dynamic_colors = {k: Analysis.get_category_color(k) for k in grp_counts.keys()}
-            fig_bar = px.bar(
-                grp_df,
-                x=axis_label,
-                y='Percentage',
-                color=axis_label,
-                color_discrete_map=dynamic_colors,
-                title=f"{axis_label} Percentages (%)",
-                text_auto='.1f'
-            )
-            fig_bar.update_layout(yaxis_title="Percentage (%)", showlegend=False, margin=dict(t=50, l=25, r=25, b=25))
-            st.plotly_chart(fig_bar, use_container_width=True, key=f"subfam_bar_{t_title}")
+        axis_label = GROUPING_AXIS_LABELS.get(a_obj.grouping, "Category")
 
-        with col_tree:
-            exclude_stops = st.toggle(
-                "Exclude common stopwords in Word Clouds",
-                value=False,
-                key=f"wc_stops_{t_title}",
-                help="Turn on to hide high-frequency function words (like 'the', 'of', 'and', 'to') so content words stand out inside each language's word cloud in the Phylogenetic Hierarchy."
-            )
-            word_clouds = a_obj.get_language_word_clouds(exclude_stopwords=exclude_stops, max_words=35)
-            tree_df = family_stats.copy()
-            tree_df['Top Family'] = tree_df['top_family'].fillna('Unclassified').apply(lambda x: f"Family: {x}")
-            tree_df['Macro Subfamily'] = tree_df['subfamily'].fillna('Unclassified').apply(lambda x: f"Subfamily: {x}")
-            tree_df['Origin Language'] = tree_df['ultimate_lang'].fillna('Unclassified').apply(a_obj._get_language_name)
-            tree_df['Count'] = 1
+        # --- Full-Width Section 1: Language / Family Percentages ---
+        st.markdown(f"#### 📊 {axis_label} Percentages ({t_title})")
+        log_y_scale = st.toggle(
+            "Logarithmic Y-Axis Scale",
+            value=False,
+            key=f"log_y_bar_{t_title}",
+            help="Switch the Y-axis to a logarithmic scale so lower-percentage languages/families are clearly visible alongside dominant ones."
+        )
+        raw_counts = a_obj.get_counts_by_grouping()
+        grp_counts, other_details = Analysis.collapse_small_categories_with_details(raw_counts, min_pct=0.5)
+        grp_df = pd.DataFrame([
+            {
+                axis_label: k,
+                'Percentage': v,
+                'Details': f"Includes: {other_details}" if (k == "Other" and other_details) else k
+            }
+            for k, v in grp_counts.items()
+        ])
+        dynamic_colors = {k: Analysis.get_category_color(k) for k in grp_counts.keys()}
+        fig_bar = px.bar(
+            grp_df,
+            x=axis_label,
+            y='Percentage',
+            color=axis_label,
+            color_discrete_map=dynamic_colors,
+            title=f"{axis_label} Percentages (%) — Categories < 0.5% Collapsed into 'Other'",
+            text_auto='.1f',
+            hover_data={'Details': True},
+            log_y=log_y_scale
+        )
+        fig_bar.update_layout(
+            yaxis_title="Percentage (%) [Log Scale]" if log_y_scale else "Percentage (%)",
+            showlegend=False,
+            height=440,
+            margin=dict(t=50, l=25, r=25, b=25)
+        )
+        st.plotly_chart(fig_bar, use_container_width=True, key=f"subfam_bar_{t_title}")
+        if other_details:
+            st.caption(f"**Collapsed into 'Other' (< 0.5% each):** {other_details}")
 
-            fig_tree = px.treemap(
-                tree_df,
-                path=['Top Family', 'Macro Subfamily', 'Origin Language'],
-                values='Count',
-                color='subfamily',
-                color_discrete_map=FAMILY_COLORS,
-                title="Phylogenetic Hierarchy & Word Clouds (Click any language to zoom in)"
-            )
-            tr = fig_tree.data[0]
-            parent_ids = set(tr.parents)
-            custom_texts = []
-            custom_hovers = []
-            for node_id, label in zip(tr.ids, tr.labels):
-                if node_id in parent_ids:
-                    custom_texts.append(f"<b>{label}</b>")
-                    custom_hovers.append(f"<b>{label}</b>")
-                else:
-                    wc_info = word_clouds.get(label, {})
-                    cloud_html = wc_info.get('cloud_html', '')
-                    pct = wc_info.get('pct', 0.0)
-                    cnt = wc_info.get('count', 0)
-                    hover_sum = wc_info.get('hover_summary', '')
-                    if cloud_html:
-                        custom_texts.append(f"<b>{label} ({pct:.1f}%)</b><br><br>{cloud_html}")
-                    else:
-                        custom_texts.append(f"<b>{label} ({pct:.1f}%)</b>")
-                    custom_hovers.append(
-                        f"<b>{label}</b> ({cnt} words, {pct:.1f}%)<br><b>Top words:</b> {hover_sum}"
+        st.markdown("---")
+
+        # --- Full-Width Section 2: Phylogenetic Hierarchy & Word Clouds ---
+        st.markdown(f"#### 🌳 Phylogenetic Hierarchy & Word Clouds ({t_title})")
+        st.caption(
+            "Each box displays the most frequent words traced to that language, scaled by frequency and centered inside the tile. "
+            "Click any language or branch to zoom in, or click the top bar to zoom back out."
+        )
+        word_clouds = a_obj.get_language_word_clouds(max_words=32)
+        tree_df = family_stats.copy()
+        tree_df['Top Family'] = tree_df['top_family'].fillna('Unclassified').apply(lambda x: f"Family: {x}")
+        tree_df['Macro Subfamily'] = tree_df['subfamily'].fillna('Unclassified').apply(lambda x: f"Subfamily: {x}")
+        tree_df['Origin Language'] = tree_df['ultimate_lang'].fillna('Unclassified').apply(a_obj._get_language_name)
+        tree_df['Count'] = 1
+
+        fig_tree = px.treemap(
+            tree_df,
+            path=['Top Family', 'Macro Subfamily', 'Origin Language'],
+            values='Count',
+            color='subfamily',
+            color_discrete_map=FAMILY_COLORS,
+            title="Phylogenetic Hierarchy & Word Clouds (Click any language to zoom in)"
+        )
+        tr = fig_tree.data[0]
+        parent_ids = set(tr.parents)
+        custom_texts = []
+        custom_hovers = []
+        for node_id, label in zip(tr.ids, tr.labels):
+            if node_id in parent_ids:
+                custom_texts.append(f"<b>{label}</b>")
+                custom_hovers.append(f"<b>{label}</b>")
+            else:
+                wc_info = word_clouds.get(label, {})
+                cloud_html = wc_info.get('cloud_html', '')
+                pct = wc_info.get('pct', 0.0)
+                cnt = wc_info.get('count', 0)
+                hover_sum = wc_info.get('hover_summary', '')
+                if cloud_html:
+                    custom_texts.append(
+                        f'<span style="font-size:15px"><b>{label} ({pct:.1f}%)</b></span><br><br>{cloud_html}'
                     )
+                else:
+                    custom_texts.append(f'<span style="font-size:15px"><b>{label} ({pct:.1f}%)</b></span>')
+                custom_hovers.append(
+                    f"<b>{label}</b> ({cnt} words, {pct:.1f}%)<br><b>Top words:</b> {hover_sum}"
+                )
 
-            fig_tree.update_traces(
-                root_color="lightgrey",
-                text=custom_texts,
-                textinfo="text",
-                hovertext=custom_hovers,
-                hovertemplate="%{hovertext}<extra></extra>"
-            )
-            fig_tree.update_layout(margin=dict(t=50, l=25, r=25, b=25))
-            st.plotly_chart(fig_tree, use_container_width=True, key=f"treemap_{t_title}")
+        fig_tree.update_traces(
+            root_color="lightgrey",
+            text=custom_texts,
+            textinfo="text",
+            textposition="middle center",
+            tiling=dict(pad=8),
+            marker=dict(pad=dict(t=28, l=16, r=16, b=16), cornerradius=6),
+            hovertext=custom_hovers,
+            hovertemplate="%{hovertext}<extra></extra>"
+        )
+        fig_tree.update_layout(height=620, margin=dict(t=50, l=20, r=20, b=20))
+        st.plotly_chart(fig_tree, use_container_width=True, key=f"treemap_{t_title}")
 
     st.markdown("---")
     # 1. Interactive Annotated Text FIRST
@@ -783,6 +807,12 @@ def run():
 
         if len(undivided_details) > 1:
             st.subheader("Etymological Comparison Across Texts (Shared Axis)")
+            log_y_comp = st.toggle(
+                "Logarithmic Y-Axis Scale (Comparison Chart)",
+                value=False,
+                key="log_y_shared_comp",
+                help="Switch the Y-axis to a logarithmic scale so lower-percentage languages/families are clearly visible alongside dominant ones."
+            )
             comp_df = pd.DataFrame(overall_counts_list)
             fig_comp = px.bar(
                 comp_df,
@@ -790,11 +820,12 @@ def run():
                 y='Percentage',
                 color='Text',
                 barmode='group',
-                title=f"Macro-Etymological {axis_label} Comparison Across Selected Texts",
-                labels={'Percentage': 'Percentage (%)', 'Category': axis_label}
+                title=f"Macro-Etymological {axis_label} Comparison Across Selected Texts (Categories < 0.5% Collapsed into 'Other')",
+                labels={'Percentage': 'Percentage (%)', 'Category': axis_label},
+                log_y=log_y_comp
             )
             fig_comp.update_layout(
-                yaxis=dict(title="Percentage (%)"),
+                yaxis=dict(title="Percentage (%) [Log Scale]" if log_y_comp else "Percentage (%)"),
                 xaxis=dict(title=axis_label),
                 margin=dict(t=50, l=25, r=25, b=25)
             )
