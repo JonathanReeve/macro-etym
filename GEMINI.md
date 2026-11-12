@@ -104,6 +104,14 @@ This upgrade will make the tool dramatically more accurate and capable of handli
     - Ensure `Proto-Indo-European` is never placed in a redundant `Subfamily: Indo-European` sibling of `Germanic` and `Latinate` in the Phylogenetic Hierarchy treemap.
 - [x] **Word Clouds Inside Phylogenetic Hierarchy**:
   - [x] Explore and add frequency-sized word clouds inside each language / family in the Phylogenetic Hierarchy visualization (e.g., showing the most frequent words traced to *Old English*, *Old French*, *Latin*, etc., sized by their frequency in the text, with an optional toggle to exclude common stopwords).
+- [ ] **Data Visualization, Global Stopwords & Input UI Refinements**:
+  - [ ] Make **Language / Family Percentages** and **Phylogenetic Hierarchy & Word Clouds** their own full-width sections on separate rows so they are easier to read.
+  - [ ] Collapse low-percentage languages/families (e.g., `<= 0.5%` / `0.0%–0.2%`) in the Language/Family Percentages bar chart into **"Other"**.
+  - [ ] Provide a Y-axis scale option (e.g., **Logarithmic Y-Axis Scale** / scale interruption) on the Language/Family Percentages chart so smaller languages are clearly visible alongside dominant ones.
+  - [ ] Make **Stopword Exclusion** (`exclude_stopwords` / `--no-stopwords`) a global analysis option (in Web UI setup and CLI) affecting all statistics, charts, passage extremes, word clouds, and annotations.
+  - [ ] Place **Most Latinate Passage** and **Least Latinate Passage** on their own full-width rows instead of side-by-side columns.
+  - [ ] Improve word cloud layout and legibility inside the Phylogenetic Hierarchy (horizontally and vertically centered in boxes, generous tile padding, balanced font sizing).
+  - [ ] Remove "Preloaded Plain Text Files" from Step 1 of the Web UI and add a prominent `--- AND / OR ---` divider between the **Standard Ebooks Library** and **Custom File Upload**.
 
 
 # Building and Running
