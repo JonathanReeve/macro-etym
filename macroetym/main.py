@@ -142,10 +142,26 @@ def cli():
     pass
 
 class Analysis():
+    FAMILY_COLORS = {
+        "Germanic": "#1f77b4",     # Muted blue
+        "Latinate": "#ff7f0e",     # Safety orange
+        "Italic": "#ff7f0e",       # Safety orange
+        "Indo-Aryan": "#2ca02c",   # Cooked asparagus green
+        "Iranian": "#d62728",      # Brick red
+        "Hellenic": "#9467bd",     # Muted purple
+        "Celtic": "#8c564b",       # Chestnut brown
+        "Balto-Slavic": "#e377c2", # Raspberry yogurt pink
+        "Semitic": "#17becf",      # Cyan
+        "Sinitic": "#bcbd22",      # Olive
+        "Japonic": "#7f7f7f",      # Middle gray
+        "Indigenous American": "#e6550d", # Burnt orange
+        "Proto-Language": "#7f7f7f", # Middle gray
+        "Unclassified": "#9ca3af", # Neutral gray
+    }
     DESIRED_SUBFAMILIES = {"Germanic", "Latinate", "Italic", "Indo-Aryan", "Iranian", "Hellenic", "Celtic", "Balto-Slavic", "Semitic", "Sinitic", "Japonic", "Uralic", "Turkic", "Austronesian", "Dravidian", "Afroasiatic"}
     MANUAL_SUBFAMILY_MAP = {
         # Germanic
-        'eng': 'Germanic', 'enm': 'Germanic', 'ang': 'Germanic', 'ang-ang': 'Germanic', 'ang-ws': 'Germanic',
+        'eng': 'Germanic', 'en': 'Germanic', 'enm': 'Germanic', 'ang': 'Germanic', 'ang-ang': 'Germanic', 'ang-ws': 'Germanic',
         'ang-mer': 'Germanic', 'ang-nor': 'Germanic', 'deu': 'Germanic', 'de': 'Germanic',
         'nld': 'Germanic', 'nl': 'Germanic', 'dum': 'Germanic', 'odt': 'Germanic', 'goh': 'Germanic',
         'mhd': 'Germanic', 'nds': 'Germanic', 'osx': 'Germanic', 'non': 'Germanic', 'isl': 'Germanic',
@@ -153,7 +169,9 @@ class Analysis():
         'nno': 'Germanic', 'nob': 'Germanic', 'swe': 'Germanic', 'sv': 'Germanic', 'dan': 'Germanic',
         'da': 'Germanic', 'got': 'Germanic', 'afr': 'Germanic', 'af': 'Germanic', 'fry': 'Germanic',
         'fy': 'Germanic', 'sco': 'Germanic', 'gsw': 'Germanic', 'bar': 'Germanic', 'gem-pro': 'Germanic',
-        'gmw-pro': 'Germanic', 'gem': 'Germanic',
+        'gmw-pro': 'Germanic', 'gmq-pro': 'Germanic', 'gme-pro': 'Germanic', 'gem': 'Germanic',
+        'yi': 'Germanic', 'yid': 'Germanic', 'Yiddish': 'Germanic', 'gml': 'Germanic', 'ofs': 'Germanic',
+        'stq': 'Germanic', 'nds-de': 'Germanic', 'lb': 'Germanic', 'ltz': 'Germanic', 'lim': 'Germanic', 'li': 'Germanic',
         'English': 'Germanic', 'Middle English': 'Germanic', 'Old English': 'Germanic', 'German': 'Germanic',
         'Low German': 'Germanic', 'Old Saxon': 'Germanic', 'Dutch': 'Germanic', 'Middle Dutch': 'Germanic',
         'Old Norse': 'Germanic', 'Icelandic': 'Germanic', 'Faroese': 'Germanic', 'Norwegian': 'Germanic',
@@ -164,20 +182,20 @@ class Analysis():
         # Latinate / Romance
         'fra': 'Latinate', 'fr': 'Latinate', 'fro': 'Latinate', 'frm': 'Latinate', 'ita': 'Latinate',
         'it': 'Latinate', 'spa': 'Latinate', 'es': 'Latinate', 'por': 'Latinate', 'pt': 'Latinate',
-        'ron': 'Latinate', 'ro': 'Latinate', 'lat': 'Latinate', 'la': 'Latinate', 'xno': 'Latinate',
+        'pt-BR': 'Latinate', 'ron': 'Latinate', 'ro': 'Latinate', 'lat': 'Latinate', 'la': 'Latinate', 'xno': 'Latinate',
         'nrf': 'Latinate', 'pcd': 'Latinate', 'wa': 'Latinate', 'pro': 'Latinate', 'oc': 'Latinate',
         'cat': 'Latinate', 'ca': 'Latinate', 'ast': 'Latinate', 'glg': 'Latinate', 'gl': 'Latinate',
-        'dlm': 'Latinate', 'osp': 'Latinate', 'opt': 'Latinate', 'itc-pro': 'Latinate',
-        'fro-nor': 'Latinate', 'itc-ola': 'Latinate', 'roa-oit': 'Latinate', 'la-lat': 'Latinate',
-        'LL.': 'Latinate', 'LL': 'Latinate', 'VL.': 'Latinate', 'VL': 'Latinate', 'ML.': 'Latinate', 'ML': 'Latinate',
-        'Latin': 'Latinate', 'Late Latin': 'Latinate', 'Vulgar Latin': 'Latinate', 'Medieval Latin': 'Latinate',
+        'dlm': 'Latinate', 'osp': 'Latinate', 'opt': 'Latinate', 'itc-pro': 'Latinate', 'roa-opt': 'Latinate',
+        'fro-nor': 'Latinate', 'itc-ola': 'Latinate', 'roa-oit': 'Latinate', 'la-lat': 'Latinate', 'la-med': 'Latinate', 'la-vul': 'Latinate', 'la-new': 'Latinate', 'la-ecc': 'Latinate',
+        'LL.': 'Latinate', 'LL': 'Latinate', 'VL.': 'Latinate', 'VL': 'Latinate', 'ML.': 'Latinate', 'ML': 'Latinate', 'NL.': 'Latinate', 'NL': 'Latinate',
+        'Latin': 'Latinate', 'Late Latin': 'Latinate', 'Vulgar Latin': 'Latinate', 'Medieval Latin': 'Latinate', 'New Latin': 'Latinate',
         'French': 'Latinate', 'Old French': 'Latinate', 'Middle French': 'Latinate',
         'Anglo-Norman': 'Latinate', 'Norman': 'Latinate', 'Picard': 'Latinate', 'Walloon': 'Latinate',
         'Italian': 'Latinate', 'Spanish': 'Latinate', 'Old Spanish': 'Latinate', 'Portuguese': 'Latinate',
         'Old Portuguese': 'Latinate', 'Galician': 'Latinate', 'Catalan': 'Latinate', 'Occitan': 'Latinate',
         'Old Provençal': 'Latinate', 'Romanian': 'Latinate', 'Asturian': 'Latinate', 'Romansh': 'Latinate',
         'Franco-Provençal': 'Latinate', 'Bourguignon': 'Latinate',
-        'frk': 'Latinate', 'Frankish': 'Latinate', 'Old Frankish': 'Latinate',
+        'frk': 'Germanic', 'Frankish': 'Germanic', 'Old Frankish': 'Germanic',
         'ett': 'Latinate', 'Etruscan': 'Latinate',
 
         # Hellenic
@@ -188,9 +206,9 @@ class Analysis():
         # Celtic
         'gle': 'Celtic', 'ga': 'Celtic', 'gla': 'Celtic', 'gd': 'Celtic', 'cym': 'Celtic', 'cy': 'Celtic',
         'bre': 'Celtic', 'br': 'Celtic', 'cor': 'Celtic', 'kw': 'Celtic', 'sga': 'Celtic', 'mga': 'Celtic',
-        'glv': 'Celtic', 'gv': 'Celtic', 'cel-pro': 'Celtic',
+        'glv': 'Celtic', 'gv': 'Celtic', 'cel-pro': 'Celtic', 'cel': 'Celtic', 'cel-gau': 'Celtic', 'xtg': 'Celtic', 'cel-bry-pro': 'Celtic',
         'Irish': 'Celtic', 'Old Irish': 'Celtic', 'Middle Irish': 'Celtic', 'Scottish Gaelic': 'Celtic',
-        'Welsh': 'Celtic', 'Breton': 'Celtic', 'Cornish': 'Celtic', 'Manx': 'Celtic',
+        'Welsh': 'Celtic', 'Breton': 'Celtic', 'Cornish': 'Celtic', 'Manx': 'Celtic', 'Gaulish': 'Celtic',
 
         # Balto-Slavic
         'rus': 'Balto-Slavic', 'ru': 'Balto-Slavic', 'pol': 'Balto-Slavic', 'pl': 'Balto-Slavic',
@@ -198,7 +216,7 @@ class Analysis():
         'slk': 'Balto-Slavic', 'sk': 'Balto-Slavic', 'bel': 'Balto-Slavic', 'be': 'Balto-Slavic',
         'chu': 'Balto-Slavic', 'orv': 'Balto-Slavic', 'bul': 'Balto-Slavic', 'bg': 'Balto-Slavic',
         'lit': 'Balto-Slavic', 'lt': 'Balto-Slavic', 'lav': 'Balto-Slavic', 'lv': 'Balto-Slavic',
-        'sla-pro': 'Balto-Slavic', 'bat-pro': 'Balto-Slavic',
+        'sla-pro': 'Balto-Slavic', 'bat-pro': 'Balto-Slavic', 'bsl-pro': 'Balto-Slavic',
         'Russian': 'Balto-Slavic', 'Polish': 'Balto-Slavic', 'Ukrainian': 'Balto-Slavic',
         'Czech': 'Balto-Slavic', 'Slovak': 'Balto-Slavic', 'Belarusian': 'Balto-Slavic',
         'Old Church Slavonic': 'Balto-Slavic', 'Old East Slavic': 'Balto-Slavic', 'Bulgarian': 'Balto-Slavic',
@@ -207,24 +225,25 @@ class Analysis():
         # Indo-Aryan
         'hin': 'Indo-Aryan', 'hi': 'Indo-Aryan', 'urd': 'Indo-Aryan', 'ur': 'Indo-Aryan',
         'ben': 'Indo-Aryan', 'bn': 'Indo-Aryan', 'san': 'Indo-Aryan', 'sa': 'Indo-Aryan',
-        'pal': 'Indo-Aryan', 'pra': 'Indo-Aryan', 'inc-pro': 'Indo-Aryan',
+        'pal': 'Indo-Aryan', 'pra': 'Indo-Aryan', 'inc-pro': 'Indo-Aryan', 'inc': 'Indo-Aryan', 'iir-pro': 'Indo-Iranian',
         'Hindi': 'Indo-Aryan', 'Urdu': 'Indo-Aryan', 'Bengali': 'Indo-Aryan', 'Sanskrit': 'Indo-Aryan', 'Pali': 'Indo-Aryan',
 
         # Iranian
-        'fas': 'Iranian', 'fa': 'Iranian', 'tgk': 'Iranian', 'tg': 'Iranian', 'pus': 'Iranian',
-        'ps': 'Iranian', 'kur': 'Iranian', 'ku': 'Iranian', 'ave': 'Iranian', 'peo': 'Iranian',
-        'ira-pro': 'Iranian',
-        'Persian': 'Iranian', 'Old Persian': 'Iranian', 'Avestan': 'Iranian', 'Pashto': 'Iranian', 'Kurdish': 'Iranian',
+        'fas': 'Iranian', 'fa': 'Iranian', 'fa-cls': 'Iranian', 'tgk': 'Iranian', 'tg': 'Iranian', 'pus': 'Iranian',
+        'ps': 'Iranian', 'kur': 'Iranian', 'ku': 'Iranian', 'ave': 'Iranian', 'ae': 'Iranian', 'peo': 'Iranian',
+        'ira-pro': 'Iranian', 'ira': 'Iranian', 'pal': 'Iranian', 'xpr': 'Iranian', 'sog': 'Iranian',
+        'Persian': 'Iranian', 'Classical Persian': 'Iranian', 'Old Persian': 'Iranian', 'Avestan': 'Iranian', 'Pashto': 'Iranian', 'Kurdish': 'Iranian',
 
         # Semitic / Afroasiatic
         'heb': 'Semitic', 'he': 'Semitic', 'hbo': 'Semitic', 'ara': 'Semitic', 'ar': 'Semitic',
         'syr': 'Semitic', 'arc': 'Semitic', 'gez': 'Semitic', 'amh': 'Semitic', 'am': 'Semitic',
-        'sem-pro': 'Semitic',
+        'akk': 'Semitic', 'phn': 'Semitic', 'uga': 'Semitic', 'sem-pro': 'Semitic',
         'Hebrew': 'Semitic', 'Biblical Hebrew': 'Semitic', 'Arabic': 'Semitic', 'Aramaic': 'Semitic', 'Syriac': 'Semitic',
+        'egy': 'Afroasiatic', 'cop': 'Afroasiatic', 'Egyptian': 'Afroasiatic', 'Coptic': 'Afroasiatic',
 
         # Sinitic
         'zho': 'Sinitic', 'zh': 'Sinitic', 'och': 'Sinitic', 'ltc': 'Sinitic', 'yue': 'Sinitic',
-        'nan': 'Sinitic', 'sit-pro': 'Sinitic',
+        'nan': 'Sinitic', 'cmn': 'Sinitic', 'sit-pro': 'Sinitic',
         'Chinese': 'Sinitic', 'Old Chinese': 'Sinitic', 'Middle Chinese': 'Sinitic', 'Cantonese': 'Sinitic',
 
         # Japonic
@@ -232,7 +251,8 @@ class Analysis():
         'Japanese': 'Japonic', 'Old Japanese': 'Japonic',
 
         # Indigenous American / Algic
-        'alg': 'Indigenous American', 'alg-pro': 'Indigenous American',
+        'alg': 'Indigenous American', 'alg-pro': 'Indigenous American', 'unm': 'Indigenous American', 'umu': 'Indigenous American',
+        'chr': 'Indigenous American', 'tpw': 'Indigenous American', 'nah': 'Indigenous American', 'qu': 'Indigenous American', 'que': 'Indigenous American',
 
         # Artificial / Constructed
         'art': 'Artificial Language', 'eo': 'Artificial Language', 'ia': 'Artificial Language',
@@ -272,6 +292,7 @@ class Analysis():
     }
 
     LANG_NAME_TO_CODE = {
+        'Old English': 'ang', 'Middle English': 'enm', 'Old French': 'fro', 'Middle French': 'frm', 'French': 'fra',
         'Latin': 'la', 'Late Latin': 'la', 'Vulgar Latin': 'la', 'Medieval Latin': 'la',
         'Ancient Greek': 'grc', 'Greek': 'grc', 'Frankish': 'frk', 'Old Frankish': 'frk',
         'Proto-Germanic': 'gem-pro', 'Proto-Indo-European': 'ine-pro', 'Arabic': 'ar',
@@ -283,7 +304,19 @@ class Analysis():
     IRREGULAR_VERBS = {
         'knew': 'know', 'known': 'know', 'thought': 'think', 'saw': 'see', 'seen': 'see',
         'went': 'go', 'gone': 'go', 'came': 'come', 'bound': 'bind', 'pacing': 'pace',
-        'seated': 'seat', 'striving': 'strive', 'clinched': 'clench', 'pent': 'pen'
+        'seated': 'seat', 'striving': 'strive', 'clinched': 'clench', 'pent': 'pen',
+        'ai': 'be', 'ain': 'be', "ain't": 'be', 'am': 'be', 'are': 'be', 'was': 'be', 'were': 'be', 'been': 'be',
+        "n't": 'not', "’t": 'not',
+        'had': 'have', 'has': 'have', 'did': 'do', 'does': 'do', 'done': 'do', 'said': 'say',
+        'made': 'make', 'took': 'take', 'taken': 'take', 'found': 'find', 'gave': 'give', 'given': 'give',
+        'told': 'tell', 'felt': 'feel', 'left': 'leave', 'kept': 'keep', 'held': 'hold', 'brought': 'bring',
+        'began': 'begin', 'begun': 'begin', 'wrote': 'write', 'written': 'write', 'stood': 'stand',
+        'heard': 'hear', 'let': 'let', 'meant': 'mean', 'met': 'meet', 'ran': 'run', 'paid': 'pay',
+        'sat': 'sit', 'spoke': 'speak', 'spoken': 'speak', 'lain': 'lie', 'lay': 'lie', 'led': 'lead',
+        'read': 'read', 'grew': 'grow', 'grown': 'grow', 'lost': 'lose', 'fell': 'fall', 'fallen': 'fall',
+        'sent': 'send', 'built': 'build', 'understood': 'understand', 'drew': 'draw', 'drawn': 'draw',
+        'broke': 'break', 'broken': 'break', 'spent': 'spend', 'cut': 'cut', 'rose': 'rise', 'risen': 'rise',
+        'drove': 'drive', 'driven': 'drive', 'bought': 'buy', 'wore': 'wear', 'worn': 'wear', 'chose': 'choose', 'chosen': 'choose'
     }
 
     MANUAL_PROPER_NOUNS = {
@@ -297,6 +330,24 @@ class Analysis():
         'english': 'ang',        # Old English
         'turnkey': 'ang',        # Old English
         'southcott': 'ang',      # Old English
+        'van': 'nld',            # Dutch (Van Rensselaer)
+    }
+
+    SPACY_TO_WIKT_POS = {
+        'DET': {'article', 'det', 'pron', 'adj'},
+        'PRON': {'pron', 'det'},
+        'ADP': {'prep', 'adv', 'particle', 'conj'},
+        'CCONJ': {'conj', 'adv', 'prep'},
+        'SCONJ': {'conj', 'adv', 'prep'},
+        'AUX': {'verb', 'aux'},
+        'VERB': {'verb'},
+        'NOUN': {'noun'},
+        'PROPN': {'name', 'proper noun', 'noun'},
+        'ADJ': {'adj', 'verb', 'noun'},
+        'ADV': {'adv', 'adj', 'prep', 'conj'},
+        'PART': {'particle', 'adv', 'prep', 'verb'},
+        'INTJ': {'intj', 'adv', 'particle'},
+        'NUM': {'num', 'adj', 'noun', 'det'},
     }
 
     def __init__(self, text, lang='auto', conn=None, current=False, progress_callback=None, show_progress=True):
@@ -375,7 +426,9 @@ class Analysis():
             'ira-pro': 'Proto-Iranian', 'inc-pro': 'Proto-Indo-Aryan', 'phi-pro': 'Proto-Philippine',
             'xno': 'Anglo-Norman', 'nrf': 'Norman', 'pcd': 'Picard', 'wa': 'Walloon', 'pro': 'Old Provençal', 'oc': 'Occitan',
             'ang-ang': 'Old English', 'ang-ws': 'Old English', 'ang-mer': 'Old English', 'ang-nor': 'Old English',
-            'alg': 'Algic', 'alg-pro': 'Proto-Algic',
+            'alg': 'Algic', 'alg-pro': 'Proto-Algic', 'fa-cls': 'Classical Persian', 'inc': 'Indo-Aryan',
+            'gem': 'Germanic', 'yi': 'Yiddish', 'yid': 'Yiddish', 'chr': 'Cherokee', 'unm': 'Unami', 'umu': 'Munsee',
+            'frk': 'Frankish', 'tpw': 'Old Tupi', 'pt-BR': 'Brazilian Portuguese',
         }
         if iso_code in custom_names:
             return custom_names[iso_code]
@@ -429,6 +482,10 @@ class Analysis():
             candidates.append(abbrev_map[word_key])
 
         # 2. English Derivational Suffixes
+        if word_key.endswith('selves') and len(word_key) > 6:
+            candidates.extend([word_key[:-6] + 'self', 'self'])
+        if word_key.endswith('ied') and len(word_key) > 4:
+            candidates.extend([word_key[:-3] + 'ey', word_key[:-3] + 'y'])
         if word_key.endswith('houses') and len(word_key) > 6:
             candidates.append(word_key[:-1])
         if word_key.endswith('men') and len(word_key) > 4:
@@ -486,26 +543,31 @@ class Analysis():
 
         return candidates
 
-    def _fetch_word_etymologies(self, word, depth=0):
+    def _fetch_word_etymologies(self, word, pos=None, depth=0):
         if depth > 4 or not word:
             return []
         
         word_key = word.lower()
-        if depth == 0 and word_key in self.etym_cache:
-            return self.etym_cache[word_key]
+        cache_key = (word_key, pos) if depth == 0 else word_key
+        if depth == 0 and cache_key in self.etym_cache:
+            return self.etym_cache[cache_key]
 
         if word_key in self.MANUAL_PROPER_NOUNS:
             res = [self.MANUAL_PROPER_NOUNS[word_key]]
             if depth == 0:
-                self.etym_cache[word_key] = res
+                self.etym_cache[cache_key] = res
             return res
 
         full_lang_name = self._get_language_name(self.lang)
 
         # Layer 1: Headword Case & Irregular Verb Variants
-        case_variants = [word]
+        case_variants = []
         if word_key in self.IRREGULAR_VERBS:
             case_variants.append(self.IRREGULAR_VERBS[word_key])
+        if word not in case_variants:
+            case_variants.append(word)
+        if word == 'i' and pos == 'PRON':
+            case_variants.insert(0, 'I')
         if word.title() not in case_variants:
             case_variants.append(word.title())
         if word.capitalize() not in case_variants:
@@ -532,7 +594,7 @@ class Analysis():
 
         lang_placeholders = ' OR '.join(['w.lang = ?'] * len(lang_codes))
         sql = f"""
-            SELECT w.word, s.etymology_chain, s.etymology_templates_json, s.etymology_text, w.lang
+            SELECT w.word, s.etymology_chain, s.etymology_templates_json, s.etymology_text, w.lang, s.pos
             FROM words w
             JOIN senses s ON w.id = s.word_id
             WHERE w.word = ? AND ({lang_placeholders})
@@ -541,6 +603,8 @@ class Analysis():
         chains = []
         base_terms = []
         text_lang_mentions = []
+
+        expected_wikt_pos = self.SPACY_TO_WIKT_POS.get(pos) if (pos and depth == 0) else None
 
         # Target language entries FIRST to prevent false homographs in foreign languages
         for wvar in case_variants:
@@ -551,12 +615,26 @@ class Analysis():
             if not valid_cand_rows:
                 continue
 
+            # Filter out character/symbol senses when the token is a real word
+            if pos != 'SYM' and pos != 'X':
+                non_char_rows = [r for r in valid_cand_rows if r[5] not in ('character', 'symbol', 'letter')]
+                if non_char_rows:
+                    valid_cand_rows = non_char_rows
+
+            # Prefer POS-matching senses if available
+            if expected_wikt_pos:
+                pos_matched_rows = [r for r in valid_cand_rows if r[5] in expected_wikt_pos]
+                if pos_matched_rows:
+                    valid_cand_rows = pos_matched_rows
+
             # Layer 2: Wiktionary Cross-Reference & Template Parsing
             for r in valid_cand_rows:
                 chain_str = r[1]
                 tmpl_json = r[2]
                 etym_txt = r[3]
 
+                if etym_txt and cache_key not in self.etym_text_map:
+                    self.etym_text_map[cache_key] = etym_txt
                 if etym_txt and word_key not in self.etym_text_map:
                     self.etym_text_map[word_key] = etym_txt
                 
@@ -579,7 +657,10 @@ class Analysis():
                                 src_lang = args.get('2')
                                 term = args.get('3')
                                 if src_lang and src_lang not in target_langs and not src_lang.startswith(':') and ':' not in src_lang and '<' not in src_lang:
-                                    if src_lang not in tmpl_chain_steps:
+                                    # Stop adding speculative deeper non-Germanic/non-Romance derivations after Proto-Germanic
+                                    if any(g in tmpl_chain_steps for g in ('gem-pro', 'gmw-pro', 'gmq-pro')) and src_lang not in ('gem-pro', 'gmw-pro', 'gmq-pro', 'ine-pro') and src_lang not in self.ROMANCE_LANGS:
+                                        pass
+                                    elif src_lang not in tmpl_chain_steps:
                                         tmpl_chain_steps.append(src_lang)
                                 if term and isinstance(term, str) and not term.startswith('-') and not term.endswith('-') and term.lower() != word_key and len(term) > 1 and not term.startswith(':'):
                                     base_terms.append(term)
@@ -612,12 +693,12 @@ class Analysis():
 
                 if etym_txt:
                     import re
-                    found_langs = re.findall(r'\b(Latin|Late Latin|Vulgar Latin|Medieval Latin|Ancient Greek|Greek|Frankish|Old Frankish|Proto-Germanic|Arabic|Hebrew|Sanskrit|Old Norse)\b', etym_txt)
+                    found_langs = re.findall(r'\b(Old English|Middle English|Proto-Germanic|Old Norse|Latin|Late Latin|Vulgar Latin|Medieval Latin|Old French|Middle French|French|Ancient Greek|Greek|Frankish|Old Frankish|Arabic|Hebrew|Sanskrit)\b', etym_txt)
                     for fl in found_langs:
                         if fl in self.LANG_NAME_TO_CODE:
                             text_lang_mentions.append(self.LANG_NAME_TO_CODE[fl])
                     
-                    m = re.search(r'(?:from|see|Deverbal from|Past participle of|Back-formation from)\s+([a-zA-Zà-ÿÀ-Ÿ-]+)', etym_txt, re.IGNORECASE)
+                    m = re.search(r'(?:from|see|Deverbal from|Past participle of|Back-formation from|reduced form of|contraction of)\s+([a-zA-Zà-ÿÀ-Ÿ-]+)', etym_txt, re.IGNORECASE)
                     if m:
                         bt = m.group(1).lower()
                         if bt != word_key and len(bt) > 2:
@@ -640,9 +721,9 @@ class Analysis():
         if cleaned_chains:
             res = cleaned_chains
         elif text_lang_mentions:
-            res = text_lang_mentions
+            res = [' > '.join(dict.fromkeys(text_lang_mentions))]
         elif base_terms:
-            for bt in set(base_terms):
+            for bt in base_terms:
                 if bt.lower() != word_key:
                     bt_chains = self._fetch_word_etymologies(bt, depth=depth+1)
                     if bt_chains:
@@ -660,14 +741,15 @@ class Analysis():
                         break
 
         if depth == 0:
-            self.etym_cache[word_key] = res
+            self.etym_cache[cache_key] = res
         return res
 
     def _get_ultimate_etymology(self, chains):
         """
         Given a list of etymology chains, find the best one.
-        Ignore internal historical stages of the text's target language.
-        If any chain passes through a Romance language (Latin, Old French, etc.) for non-Romance target texts,
+        Ignore internal historical stages of the text's target language unless the chain is purely inherited
+        within the target language's historical stages (e.g. English < Middle English < Old English).
+        If the primary chain passes through a Romance language (Latin, Old French, etc.) for non-Romance target texts,
         stop derivation at the Romance stage to reflect Latinate macro-etymological origin.
         """
         if not chains:
@@ -676,29 +758,37 @@ class Analysis():
         # Ignore internal historical stages of target language
         ignore_langs = self.INTERNAL_STAGES.get(self.lang, {self.lang}) if not self.current else set()
 
-        # For English/non-Romance text, stop at Romance stage to reflect Latinate origin
-        if self.lang in ('eng', 'en') or self.lang not in ('fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt', 'lat', 'la', 'ron', 'ro', 'cat', 'ca'):
-            romance_chains = []
-            for chain in chains:
-                steps = chain.split(' > ')
-                for idx, lang in enumerate(steps):
-                    if lang in self.ROMANCE_LANGS and lang not in ignore_langs:
-                        romance_chains.append(' > '.join(steps[:idx+1]))
-                        break
+        def process_chain(chain):
+            steps = [s for s in chain.split(' > ') if s]
+            while len(steps) > 1 and steps[-1] in ('ine-pro', 'Proto-Indo-European'):
+                steps.pop()
+            # For English/non-Romance text, if the chain passes through a Romance language, stop at the deepest Romance stage
+            if self.lang in ('eng', 'en') or self.lang not in ('fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt', 'lat', 'la', 'ron', 'ro', 'cat', 'ca'):
+                romance_indices = [idx for idx, lang in enumerate(steps) if lang in self.ROMANCE_LANGS and lang not in ignore_langs]
+                if romance_indices:
+                    return ' > '.join(steps[:romance_indices[-1] + 1]), True
+            # Check if it has a non-ignored language
+            has_external = any(lang not in ignore_langs for lang in steps)
+            return ' > '.join(steps), has_external
 
-            if romance_chains:
-                return sorted(romance_chains, key=lambda c: len(c.split(' > ')), reverse=True)[0]
+        # Prioritize the first (primary) chain if it has a valid resolution (or is inherited Old/Middle English)
+        primary_processed, primary_has_external = process_chain(chains[0])
+        if primary_has_external:
+            return primary_processed
 
-        # Return longest chain containing a non-ignored language
-        for chain in sorted(chains, key=lambda c: len(c.split(' > ')), reverse=True):
-            langs = chain.split(' > ')
-            while len(langs) > 1 and langs[-1] in ('ine-pro', 'Proto-Indo-European'):
-                langs.pop()
-            for lang in reversed(langs):
-                if lang not in ignore_langs:
-                    return ' > '.join(langs)
+        # If the primary chain is purely internal historical stages (e.g. enm > ang or ang),
+        # keep it as inherited Germanic rather than falling through to an obscure homograph loanword!
+        primary_steps = [s for s in chains[0].split(' > ') if s]
+        if any(s in ('ang', 'enm', 'gmw-pro', 'gem-pro', 'goh', 'mhd', 'fro', 'frm', 'ojp') for s in primary_steps):
+            return primary_processed
 
-        return chains[0] if chains else None
+        # Otherwise check remaining chains
+        for ch in chains[1:]:
+            proc, has_ext = process_chain(ch)
+            if has_ext:
+                return proc
+
+        return primary_processed
 
     def _analyze(self):
         full_lang_name = self._get_language_name(self.lang)
@@ -724,13 +814,13 @@ class Analysis():
             if not token.is_punct and (token.is_alpha or (len(token.text) > 1 and token.text.rstrip('.').isalpha()) or any('\u4e00' <= c <= '\u9fff' or '\u3040' <= c <= '\u30ff' for c in token.text))
         ]
         
-        # Extract unique word lemmas and raw words to resolve
+        # Extract unique (word, pos) pairs for lemmas and raw words to resolve
         unique_words_set = set()
         for token in tokens_to_process:
             clean_lemma = token.lemma_.rstrip('.').lower()
             clean_text = token.text.rstrip('.').lower()
-            unique_words_set.add(clean_lemma)
-            unique_words_set.add(clean_text)
+            unique_words_set.add((clean_lemma, token.pos_))
+            unique_words_set.add((clean_text, token.pos_))
         unique_words_list = list(unique_words_set)
         total_unique = len(unique_words_list)
 
@@ -738,8 +828,8 @@ class Analysis():
         if self.show_progress and not self.progress_callback and total_unique > 0:
             with Progress() as progress:
                 task = progress.add_task("[cyan]Analyzing unique word etymologies...", total=total_unique)
-                for w in unique_words_list:
-                    chains = self._fetch_word_etymologies(w)
+                for w, pos in unique_words_list:
+                    chains = self._fetch_word_etymologies(w, pos=pos)
 
                     if chains:
                         ultimate_chain = self._get_ultimate_etymology(chains)
@@ -748,25 +838,25 @@ class Analysis():
                             family_path = self._get_family(ultimate_lang)
                             subfamily = self._get_subfamily(ultimate_lang)
                             top_fam = self._get_top_family(ultimate_lang)
-                            resolved_unique[w] = {
+                            resolved_unique[(w, pos)] = {
                                 'chain': ultimate_chain,
                                 'ultimate_lang': ultimate_lang,
                                 'path': family_path,
                                 'subfamily': subfamily,
                                 'top_family': top_fam,
-                                'etymology_text': self.etym_text_map.get(w)
+                                'etymology_text': self.etym_text_map.get((w, pos)) or self.etym_text_map.get(w)
                             }
                     else:
                         logging.debug(f"Word '{w}' not found in database for language '{full_lang_name}'.")
                     progress.update(task, advance=1)
         else:
-            for i, w in enumerate(unique_words_list):
+            for i, (w, pos) in enumerate(unique_words_list):
                 if self.progress_callback and total_unique > 0:
                     pct = int(10 + (i / total_unique) * 85)
                     if i % max(1, total_unique // 50) == 0:
                         self.progress_callback(pct, 100, f"Analyzing etymologies ({i}/{total_unique} unique words)...")
 
-                chains = self._fetch_word_etymologies(w)
+                chains = self._fetch_word_etymologies(w, pos=pos)
 
                 if chains:
                     ultimate_chain = self._get_ultimate_etymology(chains)
@@ -775,13 +865,13 @@ class Analysis():
                         family_path = self._get_family(ultimate_lang)
                         subfamily = self._get_subfamily(ultimate_lang)
                         top_fam = self._get_top_family(ultimate_lang)
-                        resolved_unique[w] = {
+                        resolved_unique[(w, pos)] = {
                             'chain': ultimate_chain,
                             'ultimate_lang': ultimate_lang,
                             'path': family_path,
                             'subfamily': subfamily,
                             'top_family': top_fam,
-                            'etymology_text': self.etym_text_map.get(w)
+                            'etymology_text': self.etym_text_map.get((w, pos)) or self.etym_text_map.get(w)
                         }
                 else:
                     logging.debug(f"Word '{w}' not found in database for language '{full_lang_name}'.")
@@ -793,7 +883,16 @@ class Analysis():
         for token in tokens_to_process:
             clean_lemma = token.lemma_.rstrip('.').lower()
             clean_text = token.text.rstrip('.').lower()
-            key_to_use = clean_lemma if clean_lemma in resolved_unique else clean_text
+            pos = token.pos_
+            if (clean_lemma, pos) in resolved_unique and clean_lemma == clean_text:
+                key_to_use = (clean_lemma, pos)
+            elif (clean_lemma, pos) in resolved_unique and (clean_text, pos) not in resolved_unique:
+                key_to_use = (clean_lemma, pos)
+            elif (clean_text, pos) in resolved_unique:
+                # Prefer clean_lemma unless clean_lemma is a non-dictionary stem like 'monie' from 'monied'
+                key_to_use = (clean_lemma, pos) if ((clean_lemma, pos) in resolved_unique and not clean_text.endswith('ied')) else (clean_text, pos)
+            else:
+                key_to_use = (clean_lemma, pos)
             if key_to_use in resolved_unique:
                 info = resolved_unique[key_to_use]
                 self.ultimate_etymologies[token.i] = info['chain']
@@ -1002,15 +1101,336 @@ class Analysis():
         subfams = [fp['subfamily'] for fp in self.family_paths]
         return pd.Series(subfams).value_counts(normalize=True).mul(100).to_dict()
 
+    def get_top_family_counts(self):
+        """
+        Returns a dictionary of top-level language families (Indo-European, Afroasiatic, etc.) and their percentage.
+        """
+        if not self.family_paths:
+            return {}
+        top_fams = [fp['top_family'] for fp in self.family_paths]
+        return pd.Series(top_fams).value_counts(normalize=True).mul(100).to_dict()
+
+    def get_language_counts_pct(self):
+        """
+        Returns a dictionary of specific origin language names and their percentage.
+        """
+        if not self.family_paths:
+            return {}
+        langs = [self._get_language_name(fp['ultimate_lang']) for fp in self.family_paths]
+        return pd.Series(langs).value_counts(normalize=True).mul(100).to_dict()
+
+    def get_granular_stats_df(self):
+        """
+        Returns a DataFrame summarizing (Top Family, Macro Subfamily, Origin Language) with Count and Percentage.
+        """
+        if not self.family_paths:
+            return pd.DataFrame(columns=['Top Family', 'Macro Subfamily', 'Origin Language', 'Count', 'Percentage'])
+        total = len(self.family_paths)
+        rows = []
+        for fp in self.family_paths:
+            rows.append({
+                'Top Family': fp.get('top_family', 'Unclassified'),
+                'Macro Subfamily': fp.get('subfamily', 'Unclassified'),
+                'Origin Language': self._get_language_name(fp.get('ultimate_lang')),
+            })
+        df = pd.DataFrame(rows)
+        grouped = df.groupby(['Top Family', 'Macro Subfamily', 'Origin Language']).size().reset_index(name='Count')
+        grouped['Percentage'] = (grouped['Count'] / total) * 100.0
+        grouped = grouped.sort_values(by='Count', ascending=False).reset_index(drop=True)
+        return grouped
+
+    def is_word_token(self, token):
+        return not token.is_punct and not token.is_space and (
+            token.is_alpha or (len(token.text) > 1 and token.text.rstrip('.').isalpha()) or any('\u4e00' <= c <= '\u9fff' or '\u3040' <= c <= '\u30ff' for c in token.text)
+        )
+
+    def render_token_card_html(self, token, extra_label=None):
+        """
+        Renders a single SpaCy token (or word entry) as an interactive HTML <details> card.
+        """
+        import html as html_lib
+        text = token.text
+        chain_raw = self.ultimate_etymologies.get(token.i)
+        etym_text = self.etymology_texts.get(token.i)
+
+        if chain_raw:
+            ultimate_lang = chain_raw.split(' > ')[-1]
+            subfamily = self._get_subfamily(ultimate_lang)
+            bg_color = self.FAMILY_COLORS.get(subfamily, "#6c757d")
+            raw_names = [self._get_language_name(code) for code in chain_raw.split(' > ') if code]
+            dedup_names = []
+            for name in raw_names:
+                if not dedup_names or dedup_names[-1] != name:
+                    if dedup_names and name in dedup_names[-1]:
+                        dedup_names[-1] = name
+                    else:
+                        dedup_names.append(name)
+            readable_chain = " → ".join(dedup_names)
+            top_fam = self._get_top_family(ultimate_lang)
+
+            if etym_text:
+                clean_etym = html_lib.escape(etym_text).replace('\n', '<br>')
+                etym_explanation_html = f"<div><em>{clean_etym}</em></div>"
+            else:
+                etym_explanation_html = f"<div><em>Origin: {self._get_language_name(ultimate_lang)} ({subfamily})</em></div>"
+
+            badge_text = f"{subfamily}" if not extra_label else f"{subfamily} ({extra_label})"
+            return (
+                f'<details class="etym-details" style="border-color: {bg_color};" '
+                f'data-subfamily="{html_lib.escape(subfamily)}" data-top-family="{html_lib.escape(top_fam)}" '
+                f'data-origin-lang="{html_lib.escape(self._get_language_name(ultimate_lang))}" '
+                f'data-chain="{html_lib.escape(chain_raw)}">'
+                f'<summary class="etym-summary"><span><strong>{html_lib.escape(text)}</strong></span>'
+                f'<span class="etym-badge" style="background-color: {bg_color};">{html_lib.escape(badge_text)}</span></summary>'
+                f'<div class="etym-body" style="border-left: 4px solid {bg_color};">'
+                f'<div><strong>Word:</strong> {html_lib.escape(text)} (Lemma: <code>{html_lib.escape(token.lemma_)}</code>, POS: <code>{html_lib.escape(token.pos_)}</code>)</div>'
+                f'<div><strong>Macro Subfamily:</strong> {html_lib.escape(subfamily)} &nbsp;|&nbsp; <strong>Top Family:</strong> {html_lib.escape(top_fam)}</div>'
+                f'<div><strong>Origin Language:</strong> {html_lib.escape(self._get_language_name(ultimate_lang))} (<code>{html_lib.escape(ultimate_lang)}</code>)</div>'
+                f'<div><strong>Derivation Chain:</strong> {html_lib.escape(readable_chain)}</div>'
+                f'<div style="margin-top: 6px; border-top: 1px solid #dee2e6; padding-top: 6px;">'
+                f'<strong>Full Lineage &amp; Explanation:</strong><br>{etym_explanation_html}</div></div></details>'
+            )
+        elif self.is_word_token(token):
+            bg_color = self.FAMILY_COLORS.get("Unclassified", "#9ca3af")
+            badge_text = "Unclassified" if not extra_label else f"Unclassified ({extra_label})"
+            return (
+                f'<details class="etym-details" style="border-color: {bg_color};" '
+                f'data-subfamily="Unclassified" data-top-family="Unclassified" data-origin-lang="Unclassified">'
+                f'<summary class="etym-summary"><span><strong>{html_lib.escape(text)}</strong></span>'
+                f'<span class="etym-badge" style="background-color: {bg_color};">{html_lib.escape(badge_text)}</span></summary>'
+                f'<div class="etym-body" style="border-left: 4px solid {bg_color};">'
+                f'<div><strong>Word:</strong> {html_lib.escape(text)} (Lemma: <code>{html_lib.escape(token.lemma_)}</code>, POS: <code>{html_lib.escape(token.pos_)}</code>)</div>'
+                f'<div><strong>Status:</strong> Unclassified (no etymological chain found in database)</div>'
+                f'</div></details>'
+            )
+        else:
+            return f'<span>{html_lib.escape(text)}</span>'
+
+    @classmethod
+    def wrap_annotated_html_document(cls, body_html, title="Annotated Text"):
+        import html as html_lib
+        return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>{html_lib.escape(title)}</title>
+<style>
+body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 2.3; font-size: 1.02em; color: #212529; background: transparent; margin: 0; padding: 10px; }}
+.etym-details {{ display: inline-block; border-radius: 5px; padding: 2px 6px; margin: 2px 1px; border: 1px solid rgba(0,0,0,0.15); background: #ffffff; transition: all 0.2s ease; vertical-align: baseline; }}
+.etym-details[open] {{ display: block; margin: 10px 0; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }}
+.etym-summary {{ cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; user-select: none; list-style: none; }}
+.etym-summary::-webkit-details-marker {{ display: none; }}
+.etym-badge {{ font-size: 0.72em; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: #ffffff; text-transform: uppercase; letter-spacing: 0.4px; }}
+.etym-body {{ margin-top: 8px; padding: 10px 14px; background: #f8f9fa; border-radius: 4px; font-size: 0.92em; line-height: 1.5; color: #212529; }}
+.etym-passage-para {{ margin-bottom: 1em; }}
+</style>
+</head>
+<body>
+<div>{body_html}</div>
+</body>
+</html>"""
+
+    def render_annotated_html(self, tokens=None, title="Annotated Text"):
+        """
+        Renders the full document (or a slice of tokens) as a standalone HTML string with expandable etymology cards.
+        """
+        target_tokens = tokens if tokens is not None else self.doc
+        html_parts = []
+        for token in target_tokens:
+            if token.is_space:
+                if '\n' in token.text:
+                    html_parts.append('<br><br>')
+                else:
+                    html_parts.append(' ')
+                continue
+            html_parts.append(self.render_token_card_html(token))
+            if token.whitespace_:
+                if '\n' in token.whitespace_:
+                    html_parts.append('<br><br>')
+                else:
+                    html_parts.append(token.whitespace_)
+        return self.wrap_annotated_html_document("".join(html_parts), title=title)
+
+    def get_latinate_passage_extremes(self, min_words=25):
+        """
+        Identifies the passage (1-2 paragraphs, at least 2 sentences and min_words words)
+        with the highest and lowest percentage of Latinate words.
+        Returns a dict with 'most_latinate' and 'least_latinate' passage dicts, or None if insufficient text.
+        """
+        import re
+        if not self.doc or len(self.doc) == 0:
+            return None
+
+        # Group tokens by paragraphs (separated by double newlines in text) or sentence windows
+        paragraphs = []
+        current_para = []
+        for token in self.doc:
+            current_para.append(token)
+            if '\n\n' in token.whitespace_ or '\n' in token.text:
+                if any(self.is_word_token(t) for t in current_para):
+                    paragraphs.append(current_para)
+                current_para = []
+        if current_para and any(self.is_word_token(t) for t in current_para):
+            paragraphs.append(current_para)
+
+        def count_sentences(toks):
+            text_str = "".join(t.text_with_ws for t in toks).strip()
+            sents = [s.strip() for s in re.split(r'[.!?]+(?:\s+|$)', text_str) if len(s.strip().split()) >= 2]
+            return max(len(sents), 1 if len(toks) > 30 else 0)
+
+        candidate_passages = []
+        # If paragraph breaks exist and give multiple paragraphs, build 1-2 paragraph passages
+        if len(paragraphs) >= 2:
+            i = 0
+            while i < len(paragraphs):
+                p_toks = list(paragraphs[i])
+                j = i + 1
+                while (count_sentences(p_toks) < 2 or sum(1 for t in p_toks if self.is_word_token(t)) < min_words) and j < len(paragraphs):
+                    p_toks = p_toks + list(paragraphs[j])
+                    j += 1
+                candidate_passages.append(p_toks)
+                i += 1
+        else:
+            # Fallback: split single block of text into ~4-sentence / ~60-word passages
+            all_toks = list(self.doc)
+            chunk = []
+            sent_enders = 0
+            for t in all_toks:
+                chunk.append(t)
+                if any(p in t.text for p in ('.', '!', '?')):
+                    sent_enders += 1
+                word_cnt = sum(1 for tok in chunk if self.is_word_token(tok))
+                if sent_enders >= 3 and word_cnt >= min_words:
+                    candidate_passages.append(chunk)
+                    chunk = []
+                    sent_enders = 0
+            if chunk and sum(1 for tok in chunk if self.is_word_token(tok)) >= min_words // 2:
+                candidate_passages.append(chunk)
+
+        scored_passages = []
+        for idx, p_toks in enumerate(candidate_passages):
+            word_toks = [t for t in p_toks if self.is_word_token(t)]
+            classified_toks = [t for t in word_toks if t.i in self.ultimate_etymologies]
+            if len(word_toks) < min_words or len(classified_toks) < 15 or count_sentences(p_toks) < 2:
+                continue
+            latinate_cnt = 0
+            germanic_cnt = 0
+            for t in classified_toks:
+                ult = self.ultimate_etymologies[t.i].split(' > ')[-1]
+                sf = self._get_subfamily(ult)
+                if sf in ('Latinate', 'Italic'):
+                    latinate_cnt += 1
+                elif sf == 'Germanic':
+                    germanic_cnt += 1
+            lat_pct = (latinate_cnt / len(classified_toks)) * 100.0
+            germ_pct = (germanic_cnt / len(classified_toks)) * 100.0
+            scored_passages.append({
+                'index': idx + 1,
+                'tokens': p_toks,
+                'text': "".join(t.text_with_ws for t in p_toks).strip(),
+                'html': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}"),
+                'word_count': len(word_toks),
+                'classified_count': len(classified_toks),
+                'latinate_count': latinate_cnt,
+                'latinate_pct': lat_pct,
+                'germanic_pct': germ_pct,
+            })
+
+        if not scored_passages:
+            return None
+
+        most_lat = max(scored_passages, key=lambda x: (x['latinate_pct'], x['latinate_count']))
+        least_lat = min(scored_passages, key=lambda x: (x['latinate_pct'], -x['word_count']))
+        return {
+            'most_latinate': most_lat,
+            'least_latinate': least_lat,
+            'total_passages': len(scored_passages)
+        }
+
+    def get_uncommon_and_unclassified_words(self, common_families=None):
+        """
+        Returns a dictionary mapping each uncommon language subfamily (plus 'Unclassified')
+        to a list of unique word entries and their HTML cards.
+        """
+        if common_families is None:
+            if self.lang in ('eng', 'en', 'deu', 'de', 'nld', 'nl', 'fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt'):
+                common_families = {'Germanic', 'Latinate', 'Italic'}
+            elif self.lang in ('jpn', 'ja', 'zho', 'zh'):
+                common_families = {'Japonic', 'Sinitic'}
+            else:
+                # Top 2 most frequent subfamilies
+                counts = self.get_subfamily_counts()
+                top_two = sorted(counts.keys(), key=lambda k: counts[k], reverse=True)[:2]
+                common_families = set(top_two)
+
+        grouped = {}
+        seen_per_family = {}
+        token_counts = Counter()
+
+        for token in self.doc:
+            if not self.is_word_token(token):
+                continue
+            w_lower = token.text.rstrip('.').lower()
+            if token.i in self.ultimate_etymologies:
+                chain = self.ultimate_etymologies[token.i]
+                ult = chain.split(' > ')[-1]
+                sf = self._get_subfamily(ult)
+            else:
+                sf = 'Unclassified'
+
+            if sf not in common_families:
+                token_counts[(sf, w_lower)] += 1
+                if sf not in seen_per_family:
+                    seen_per_family[sf] = {}
+                if w_lower not in seen_per_family[sf]:
+                    seen_per_family[sf][w_lower] = token
+
+        for sf, word_map in seen_per_family.items():
+            items = []
+            # Sort by frequency descending, then alphabetically
+            sorted_words = sorted(word_map.keys(), key=lambda w: (-token_counts[(sf, w)], w))
+            for w in sorted_words:
+                tok = word_map[w]
+                cnt = token_counts[(sf, w)]
+                label = f"×{cnt}" if cnt > 1 else None
+                card_html = self.render_token_card_html(tok, extra_label=label)
+                chain = self.ultimate_etymologies.get(tok.i, "")
+                ult = chain.split(' > ')[-1] if chain else ""
+                items.append({
+                    'word': tok.text,
+                    'lemma': tok.lemma_,
+                    'pos': tok.pos_,
+                    'count': cnt,
+                    'subfamily': sf,
+                    'origin_lang': self._get_language_name(ult) if ult else 'Unclassified',
+                    'chain': chain,
+                    'card_html': card_html
+                })
+            grouped[sf] = items
+
+        return grouped
+
 @cli.command()
 @click.argument('filenames', nargs=-1, required=True)
 @click.option('--allstats', is_flag=True,
-        help="Get all etymological statistics about the file(s).")
+        help="Get all granular etymological statistics (Top Family, Macro Subfamily, Origin Language).")
+@click.option('--granularity', type=click.Choice(['subfamily', 'top', 'language', 'all']), default='subfamily',
+        help="Granularity level for etymological statistics. Default is 'subfamily'.")
 @click.option('--lang', default='auto',
         help="Specify the language of the texts. Use ISO639-3 "
              "three-letter language code or 'auto' for automatic detection. Default is 'auto'.")
 @click.option('--showfamilies', help="A comma-separated list of language "
               "families to show, e.g. Latinate,Germanic")
+@click.option('--truncate', type=click.Choice(['2000', 'chapter', 'none']), default='2000',
+        help="Truncate input text before analysis: '2000' (first 2000 words, default), 'chapter' (first chapter), or 'none' (full text).")
+@click.option('--divide', type=click.Choice(['none', 'chapter', 'window']), default='none',
+        help="Divide text into segments: 'none', 'chapter', or 'window' (500-word windows).")
+@click.option('--html', 'html_out', default=None,
+        help="Save an interactive annotated HTML edition of the analyzed text to the given file path.")
+@click.option('--passages', is_flag=True,
+        help="Show the passages with the most and least Latinate words.")
+@click.option('--uncommon', is_flag=True,
+        help="Show words classified into uncommon language families or left unclassified.")
 @click.option('--affixes', is_flag=True, help="Don't ignore affixes. "
               "Default is to ignore them.")
 @click.option('--current', is_flag=True, help="Don't ignore current language "
@@ -1023,18 +1443,36 @@ class Analysis():
               type=click.Choice(['debug', 'info', 'warning', 'error', 'critical']),
               help="Set the logging level.")
 @click.option('--verbose', is_flag=True, help="Enable verbose output (alias for --debug=debug).", hidden=True)
-def analyze(filenames, allstats, lang, showfamilies, affixes,
-        current, csv, chart, debug, verbose):
+def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divide,
+        html_out, passages, uncommon, affixes, current, csv, chart, debug, verbose):
     """
     Analyzes a text(s) for the etymologies of its words, and tallies the words
-    by origin language, and origin language family.
+    by origin language, macro subfamily, and top-level language family.
     """
+    from .text_loader import TextLoader
+
     if verbose:
         loglevel = "debug"
     else:
         loglevel = debug
     
     logging.basicConfig(level=getattr(logging, loglevel.upper()))
+
+    if allstats:
+        granularity = 'all'
+
+    truncate_map = {
+        '2000': 'Truncate to first 2000 words',
+        'chapter': 'Truncate to first chapter',
+        'none': "Don't truncate"
+    }
+    divide_map = {
+        'none': "Don't divide",
+        'chapter': 'Divide by chapter',
+        'window': 'Divide by 500-word window'
+    }
+    t_mode = truncate_map.get(truncate, "Don't truncate")
+    d_mode = divide_map.get(divide, "Don't divide")
 
     db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
     if not db_path.exists():
@@ -1045,51 +1483,163 @@ def analyze(filenames, allstats, lang, showfamilies, affixes,
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
 
     cumulative_stats = {}
+    granular_dfs = {}
+    analyzed_objects = []
 
     for filename in filenames:
-        try:
-            with open(filename) as fdata:
-                text = fdata.read()
-        except UnicodeDecodeError:
-            logging.warning(f"Can't open file {filename} as UTF-8. Trying other encodings...")
+        book_meta = TextLoader.get_book_by_id_or_title(filename)
+        chapters = None
+        text = None
+        display_name = filename
+
+        if book_meta and os.path.exists(book_meta['repo_dir']):
+            chapters = TextLoader.load_chapters_from_repo(book_meta['repo_dir'])
+            display_name = book_meta['title']
+        elif os.path.isdir(filename):
+            chapters = TextLoader.load_chapters_from_repo(filename)
+            display_name = os.path.basename(filename.rstrip('/'))
+        else:
+            target_path = filename
+            if not os.path.exists(target_path) and os.path.exists(os.path.join('texts', filename)):
+                target_path = os.path.join('texts', filename)
             try:
-                with open(filename, encoding='utf-16') as fdata:
+                with open(target_path, encoding='utf-8') as fdata:
                     text = fdata.read()
             except UnicodeDecodeError:
-                logging.warning(f"Can't open file {filename} as UTF-16. Trying latin1...")
+                logging.warning(f"Can't open file {target_path} as UTF-8. Trying other encodings...")
                 try:
-                    with open(filename, encoding='latin1') as fdata:
+                    with open(target_path, encoding='utf-16') as fdata:
                         text = fdata.read()
                 except UnicodeDecodeError:
-                    logging.error(f"Can't open file {filename} with any of the attempted encodings. Skipping.")
-                    continue
-        
+                    logging.warning(f"Can't open file {target_path} as UTF-16. Trying latin1...")
+                    try:
+                        with open(target_path, encoding='latin1') as fdata:
+                            text = fdata.read()
+                    except UnicodeDecodeError:
+                        logging.error(f"Can't open file {target_path} with any of the attempted encodings. Skipping.")
+                        continue
+            except FileNotFoundError:
+                logging.error(f"File or book '{filename}' not found. Skipping.")
+                continue
+
+        item = TextLoader.prepare_text_item(
+            title=display_name,
+            chapters=chapters,
+            raw_text=text,
+            truncate_mode=t_mode,
+            division_mode=d_mode
+        )
+
+        sample_text = item['text']
         target_lang = lang
         if target_lang == 'auto' or not target_lang:
-            target_lang = detect_language(text)
-            logging.info(f"Auto-detected language for {filename}: {target_lang}")
+            target_lang = detect_language(sample_text)
+            logging.info(f"Auto-detected language for {display_name}: {target_lang}")
 
-        analysis = Analysis(text, target_lang, conn, current=current)
-        counts = analysis.get_subfamily_counts()
-        cumulative_stats[filename] = counts
+        if item.get('divided'):
+            for seg in item['segments']:
+                seg_label = f"{display_name} - {seg['title']}" if len(filenames) > 1 else seg['title']
+                analysis = Analysis(seg['text'], target_lang, conn, current=current, show_progress=not csv)
+                analyzed_objects.append((seg_label, analysis))
+                if granularity == 'top':
+                    cumulative_stats[seg_label] = analysis.get_top_family_counts()
+                elif granularity == 'language':
+                    cumulative_stats[seg_label] = analysis.get_language_counts_pct()
+                elif granularity == 'all':
+                    granular_dfs[seg_label] = analysis.get_granular_stats_df()
+                    cumulative_stats[seg_label] = analysis.get_subfamily_counts()
+                else:
+                    cumulative_stats[seg_label] = analysis.get_subfamily_counts()
+        else:
+            analysis = Analysis(item['text'], target_lang, conn, current=current, show_progress=not csv)
+            analyzed_objects.append((display_name, analysis))
+            if granularity == 'top':
+                cumulative_stats[display_name] = analysis.get_top_family_counts()
+            elif granularity == 'language':
+                cumulative_stats[display_name] = analysis.get_language_counts_pct()
+            elif granularity == 'all':
+                granular_dfs[display_name] = analysis.get_granular_stats_df()
+                cumulative_stats[display_name] = analysis.get_subfamily_counts()
+            else:
+                cumulative_stats[display_name] = analysis.get_subfamily_counts()
 
     conn.close()
 
-    df = pd.DataFrame(cumulative_stats)
-    df = df.fillna(0)
-
-    if showfamilies:
-        famlist = showfamilies.split(',')
-        df = df.loc[famlist]
-
-    if csv:
-        print(df.to_csv())
+    if granularity == 'all' and granular_dfs:
+        for name, gdf in granular_dfs.items():
+            if len(granular_dfs) > 1 and not csv:
+                print(f"\n=== Granular Etymological Statistics: {name} ===")
+            if csv:
+                print(gdf.to_csv(index=False))
+            else:
+                print(gdf.to_string(index=False))
     else:
-        print(df)
+        df = pd.DataFrame(cumulative_stats)
+        df = df.fillna(0)
 
-    if chart:
-        if len(filenames) == 1:
-            ax = df.plot(kind='pie', y=filenames[0], figsize=(6,6))
+        if showfamilies:
+            famlist = [f.strip() for f in showfamilies.split(',') if f.strip() in df.index]
+            df = df.loc[famlist]
+
+        if csv:
+            print(df.to_csv())
+        else:
+            print(df)
+
+    # Extra CLI outputs: Passages, Uncommon/Unclassified, HTML annotation
+    for label, a_obj in analyzed_objects:
+        if passages:
+            extremes = a_obj.get_latinate_passage_extremes()
+            print(f"\n=== Passage Extremes ({label}) ===")
+            if extremes:
+                most = extremes['most_latinate']
+                least = extremes['least_latinate']
+                print(f"\n[Most Latinate Passage — {most['latinate_pct']:.1f}% Latinate, {most['germanic_pct']:.1f}% Germanic ({most['word_count']} words)]:")
+                print(most['text'])
+                print(f"\n[Least Latinate Passage — {least['latinate_pct']:.1f}% Latinate, {least['germanic_pct']:.1f}% Germanic ({least['word_count']} words)]:")
+                print(least['text'])
+            else:
+                print("Text is too short to extract multiple multi-sentence passages.")
+
+        if uncommon:
+            uncommon_map = a_obj.get_uncommon_and_unclassified_words()
+            print(f"\n=== Uncommon Language Families & Unclassified Words ({label}) ===")
+            for sf, items in uncommon_map.items():
+                words_str = ", ".join(
+                    f"{it['word']} ({it['origin_lang']}{': ' + it['chain'] if it['chain'] else ''}{', ×' + str(it['count']) if it['count'] > 1 else ''})"
+                    for it in items
+                )
+                print(f"  {sf} ({len(items)} unique): {words_str}")
+
+    if html_out and analyzed_objects:
+        if len(analyzed_objects) == 1:
+            label, a_obj = analyzed_objects[0]
+            html_str = a_obj.render_annotated_html(title=f"Macro-Etymological Annotation: {label}")
+            with open(html_out, 'w', encoding='utf-8') as f:
+                f.write(html_str)
+            print(f"Annotated HTML saved to {html_out}")
+        else:
+            sections = []
+            for label, a_obj in analyzed_objects:
+                body_parts = []
+                for token in a_obj.doc:
+                    if token.is_space:
+                        body_parts.append('<br><br>' if '\n' in token.text else ' ')
+                        continue
+                    body_parts.append(a_obj.render_token_card_html(token))
+                    if token.whitespace_:
+                        body_parts.append('<br><br>' if '\n' in token.whitespace_ else token.whitespace_)
+                sections.append(f"<h2>{label}</h2><div>{''.join(body_parts)}</div><hr>")
+            full_doc = Analysis.wrap_annotated_html_document("\n".join(sections), title="Macro-Etymological Annotated Texts")
+            with open(html_out, 'w', encoding='utf-8') as f:
+                f.write(full_doc)
+            print(f"Annotated HTML saved to {html_out}")
+
+    if chart and cumulative_stats:
+        df = pd.DataFrame(cumulative_stats).fillna(0)
+        if len(cumulative_stats) == 1:
+            col_name = list(cumulative_stats.keys())[0]
+            ax = df.plot(kind='pie', y=col_name, figsize=(6,6))
             ax.set_ylabel('')
         else:
             ax = df.plot(kind='bar', figsize=(6,6))

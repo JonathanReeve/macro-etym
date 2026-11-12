@@ -23,3 +23,24 @@ def test_japanese_text():
     # For Japanese, we might not get Germanic/Latinate, but the command should succeed.
     # A simple check is that it doesn't crash and produces some output.
     assert 'Japonic' in result.output or 'Other' in result.output
+
+def test_an_not_kartvelian_and_cli_features(tmp_path):
+    runner = CliRunner()
+    html_file = tmp_path / "annotated.html"
+    result = runner.invoke(cli, [
+        'moby-dick',
+        '--truncate', '2000',
+        '--allstats',
+        '--passages',
+        '--uncommon',
+        '--html', str(html_file)
+    ])
+    assert result.exit_code == 0
+    assert 'Kartvelian' not in result.output
+    assert 'Passage Extremes' in result.output
+    assert 'Uncommon Language Families' in result.output
+    assert html_file.exists()
+    html_content = html_file.read_text(encoding='utf-8')
+    assert 'class="etym-details"' in html_content
+    assert 'data-subfamily="Germanic"' in html_content
+    assert 'data-subfamily="Latinate"' in html_content
