@@ -96,7 +96,9 @@ def create_glottolog_table(conn):
             latitude REAL,
             longitude REAL,
             iso639p3code TEXT,
-            family_path TEXT
+            family_path TEXT,
+            first_year INTEGER,
+            last_year INTEGER
         )
     """)
     conn.commit()
@@ -153,11 +155,15 @@ def populate_glottolog_table(conn, data):
             family_id = lang_info.get("Family_ID")
             latitude = float(lang_info.get("Latitude")) if lang_info.get("Latitude") is not None else None
             longitude = float(lang_info.get("Longitude")) if lang_info.get("Longitude") is not None else None
+            first_year_raw = lang_info.get("First_Year_Of_Documentation")
+            last_year_raw = lang_info.get("Last_Year_Of_Documentation")
+            first_year = int(first_year_raw) if first_year_raw not in (None, "") else None
+            last_year = int(last_year_raw) if last_year_raw not in (None, "") else None
 
             cursor.execute("""
-                INSERT OR IGNORE INTO glottolog (id, name, family, latitude, longitude, iso639p3code, family_path)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (lang_id, lang_info.get("Name"), family_id, latitude, longitude, lang_info.get("ISO639P3code"), family_path))
+                INSERT OR IGNORE INTO glottolog (id, name, family, latitude, longitude, iso639p3code, family_path, first_year, last_year)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (lang_id, lang_info.get("Name"), family_id, latitude, longitude, lang_info.get("ISO639P3code"), family_path, first_year, last_year))
             progress.update(task, advance=1)
             
     conn.commit()
