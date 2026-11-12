@@ -10,25 +10,19 @@ import html as html_lib
 import streamlit.components.v1 as components
 import sys
 
-# Define a consistent color palette for language subfamilies
+# Define a consistent color palette for language subfamilies and languages
 FAMILY_COLORS = Analysis.FAMILY_COLORS
 
 DEPTH_DESCRIPTIONS = {
-    "shallow": (
-        "**Shallow — Late Medieval / Early Modern (ca. 1100–1500 CE):** Stops at the immediate parent language stage "
+    "modern": (
+        "**Modern — Late Medieval / Early Modern (ca. 1100–1500+ CE):** Stops at the immediate parent language stage "
         "(e.g., *Middle English*, attested 1100–1500 CE in Glottolog). Because almost all pre-1500 English words passed through Middle English "
         "whether they came from Old English or Old French, this horizon only separates modern (post-1500) borrowings."
     ),
-    "medium": (
-        "**Medieval (Grouped) — Early/High Medieval Horizon (ca. 450–1350 CE) [Default]:** Uses Glottolog and ISO 639-3 historical period boundaries "
-        "to stop at **Old English** (*ca. 450–1100 CE*) / **Old Norse** (*ca. 800–1350 CE*) and **Old French** (*842–1400 CE*) / **Latin** "
-        "— without continuing back into prehistoric *Proto-West Germanic* or *Proto-Germanic*, and without tracing Old French borrowings back to Latin. "
-        "It then groups *Middle/Old English* & *Old Norse* into **Germanic**, and *Old/Middle French* & *Latin* into **Latinate**."
-    ),
-    "medium2": (
-        "**Medieval (Granular) — Early/High Medieval Horizon (ca. 450–1350 CE):** Stops at the exact same Medieval chronological horizon "
-        "(*Old English ca. 450–1100 CE*, *Old French 842–1400 CE*, or direct *Latin*), but **does not lump French and Latin together**. "
-        "Words that entered English via Old/Middle French or Anglo-Norman stop at French and are classified as **French**, whereas direct borrowings from Latin are classified as **Latin**."
+    "medieval": (
+        "**Medieval — Early/High Medieval Horizon (ca. 450–1350 CE) [Default]:** Uses Glottolog and ISO 639-3 historical period boundaries "
+        "to stop at **Old English** (*ca. 450–1100 CE*), **Old Norse** (*ca. 800–1350 CE*), **Old French** (*842–1400 CE*), or direct **Latin** "
+        "— without continuing back into prehistoric *Proto-West Germanic* or *Proto-Germanic*, and without collapsing Old French borrowings back into Latin."
     ),
     "classical": (
         "**Classical Antiquity (ca. 500 BCE – 500 CE):** Traces medieval stages back to their Classical / Iron Age ancestors: "
@@ -36,9 +30,30 @@ DEPTH_DESCRIPTIONS = {
         "stopping just before Proto-Indo-European."
     ),
     "deep": (
-        "**Deep (Prehistory / Proto-World, ca. 3500 BCE+):** Traces every word all the way back to its deepest reconstructed ancestor in Wiktionary "
+        "**Deep Prehistory (ca. 3500 BCE+):** Traces every word all the way back to its deepest reconstructed ancestor in Wiktionary "
         "(such as *Proto-Indo-European*, *Proto-Semitic*, *Ancient Greek*, or *Sanskrit*), without stopping at Medieval or Classical stages."
     ),
+}
+
+GROUPING_DESCRIPTIONS = {
+    "subfamily": (
+        "**Language Family / Branch (e.g., Germanic, Latinate, Hellenic, Celtic) [Default]:** Groups individual languages at the chosen historical horizon "
+        "into their major language branch — for example, grouping *Old English* and *Old Norse* into **Germanic**, and *Old French* and *Latin* into **Latinate**."
+    ),
+    "top": (
+        "**Higher-Level Family (e.g., Indo-European, Afroasiatic, Sino-Tibetan, Uralic):** Groups language branches into their top-level macro-family (phylum) — "
+        "for example, combining *Germanic*, *Latinate*, *Hellenic*, *Celtic*, and *Indo-Aryan* into **Indo-European**."
+    ),
+    "language": (
+        "**Individual Language (e.g., Old English, Old Norse, Old French, Latin):** Displays each individual language at the chosen historical horizon as its own separate bar "
+        "in the charts and its own color/badge in the annotated text — for example, separating **Old English** vs. **Old Norse**, and **Old French** vs. **Latin**."
+    ),
+}
+
+GROUPING_AXIS_LABELS = {
+    "subfamily": "Language Family (Branch)",
+    "top": "Higher-Level Family",
+    "language": "Language",
 }
 
 def inject_custom_css():
@@ -206,17 +221,19 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
         col_bar, col_tree = st.columns(2)
         
         with col_bar:
-            subfam_counts = a_obj.get_subfamily_counts()
-            subfam_df = pd.DataFrame([
-                {'Subfamily': k, 'Percentage': v} for k, v in subfam_counts.items()
+            grp_counts = a_obj.get_counts_by_grouping()
+            axis_label = GROUPING_AXIS_LABELS.get(a_obj.grouping, "Category")
+            grp_df = pd.DataFrame([
+                {axis_label: k, 'Percentage': v} for k, v in grp_counts.items()
             ])
+            dynamic_colors = {k: Analysis.get_category_color(k) for k in grp_counts.keys()}
             fig_bar = px.bar(
-                subfam_df,
-                x='Subfamily',
+                grp_df,
+                x=axis_label,
                 y='Percentage',
-                color='Subfamily',
-                color_discrete_map=FAMILY_COLORS,
-                title="Subfamily Percentages (%)",
+                color=axis_label,
+                color_discrete_map=dynamic_colors,
+                title=f"{axis_label} Percentages (%)",
                 text_auto='.1f'
             )
             fig_bar.update_layout(yaxis_title="Percentage (%)", showlegend=False, margin=dict(t=50, l=25, r=25, b=25))
@@ -382,7 +399,7 @@ def run():
     # --- STEP 3: ETYMOLOGICAL DEPTH ---
     render_step_header(3, "Etymological Depth (Historical Horizon)")
     st.markdown(
-        "Choose the historical horizon at which the analyzer should stop tracing each word's etymological lineage. "
+        "Choose **when in history** the analyzer should stop tracing each word's etymological lineage. "
         "Each horizon is defined using **Glottolog-CLDF documentation spans** (`first_year`, `last_year`) and standard **ISO 639-3 historical period boundaries**."
     )
 
@@ -390,31 +407,59 @@ def run():
     with col_depth_sel:
         selected_depth = st.radio(
             "Select Etymological Depth",
-            options=["shallow", "medium", "medium2", "classical", "deep"],
+            options=["modern", "medieval", "classical", "deep"],
             index=1,
             format_func=lambda x: {
-                "shallow": "Shallow — Late Medieval (ca. 1100–1500 CE)",
-                "medium": "Medieval (Grouped) — ca. 450–1350 CE [Default]",
-                "medium2": "Medieval (Granular) — French vs. Latin",
-                "classical": "Classical Antiquity — ca. 500 BCE–500 CE",
-                "deep": "Deep (Prehistory / PIE) — ca. 3500 BCE+",
+                "modern": "Modern (ca. 1100–1500+ CE)",
+                "medieval": "Medieval (ca. 450–1350 CE) — Default",
+                "classical": "Classical Antiquity (ca. 500 BCE–500 CE)",
+                "deep": "Deep Prehistory (ca. 3500 BCE+)",
             }[x],
             help=(
-                "• **Shallow (ca. 1100–1500 CE):** Stops at immediate parent stage (e.g., Middle English `enm`).\n"
-                "• **Medieval (Grouped) (ca. 450–1350 CE):** Stops at Old English (`ang`) and Old French (`fro`) / direct Latin (`la`); groups Old/Middle English & Old Norse as **Germanic** and Old/Middle French & Latin as **Latinate** (Default).\n"
-                "• **Medieval (Granular) (ca. 450–1350 CE):** Same Medieval horizon, but distinguishes French-mediated (`French`) vs. direct Latin (`Latin`).\n"
-                "• **Classical Antiquity (ca. 500 BCE–500 CE):** Traces Old English to Proto-Germanic (`gem-pro`) and Old French to Latin (`la`), stopping before PIE.\n"
-                "• **Deep (Prehistory / PIE):** Traces all the way back to Proto-Indo-European (`ine-pro`), Sanskrit, etc."
+                "• **Modern (ca. 1100–1500+ CE):** Stops at immediate parent stage (e.g., Middle English `enm`).\n"
+                "• **Medieval (ca. 450–1350 CE):** Stops at Old English (`ang`), Old Norse (`non`), Old French (`fro`), or direct Latin (`la`) (Default).\n"
+                "• **Classical Antiquity (ca. 500 BCE–500 CE):** Traces Old English/Norse to Proto-Germanic (`gem-pro`) and Old French to Latin (`la`), stopping before PIE.\n"
+                "• **Deep Prehistory (ca. 3500 BCE+):** Traces all the way back to Proto-Indo-European (`ine-pro`), Sanskrit, etc."
             )
         )
 
     with col_depth_info:
         st.info(DEPTH_DESCRIPTIONS[selected_depth])
-        with st.expander("📚 Compare all 5 Historical Horizons & Glottolog Date Spans"):
+        with st.expander("📚 Compare all 4 Historical Horizons & Glottolog Date Spans"):
             for d_key, d_desc in DEPTH_DESCRIPTIONS.items():
                 st.markdown(f"- {d_desc}")
 
-    # --- STEP 4: ANALYZE BUTTON & EXECUTION ---
+    # --- STEP 4: LANGUAGE GROUPING ---
+    render_step_header(4, "Language Grouping (Taxonomic Level)")
+    st.markdown(
+        "Choose **how to group and color-code** the ancestor languages at the chosen historical horizon in the charts and annotated text."
+    )
+
+    col_grp_sel, col_grp_info = st.columns([1, 2])
+    with col_grp_sel:
+        selected_grouping = st.radio(
+            "Select Language Grouping",
+            options=["subfamily", "top", "language"],
+            index=0,
+            format_func=lambda x: {
+                "subfamily": "Language Family / Branch (Germanic, Latinate, Hellenic) — Default",
+                "top": "Higher-Level Family (Indo-European, Afroasiatic, ...)",
+                "language": "Individual Language (Old English, Old Norse, Old French, Latin, ...)",
+            }[x],
+            help=(
+                "• **Language Family / Branch (Default):** Groups languages into branches like **Germanic**, **Latinate**, **Hellenic**, **Celtic**.\n"
+                "• **Higher-Level Family:** Groups branches into macro-families like **Indo-European**, **Afroasiatic**, **Sino-Tibetan**.\n"
+                "• **Individual Language:** Keeps each language separate (e.g., **Old English** and **Old Norse** are separate bars; **Old French** and **Latin** are separate bars)."
+            )
+        )
+
+    with col_grp_info:
+        st.info(GROUPING_DESCRIPTIONS[selected_grouping])
+        with st.expander("🗂️ Compare all 3 Language Grouping levels"):
+            for g_key, g_desc in GROUPING_DESCRIPTIONS.items():
+                st.markdown(f"- {g_desc}")
+
+    # --- STEP 5: ANALYZE BUTTON & EXECUTION ---
     st.markdown("---")
     analyze_button = st.button("🚀 Analyze Text(s)", type="primary", use_container_width=True)
 
@@ -518,8 +563,8 @@ def run():
                         f"Analyzing {title} - {seg_title} ({processed_segments}/{total_segments})..."
                     )
 
-                    a = Analysis(seg_text, lang=selected_lang, conn=conn, depth=selected_depth, show_progress=False)
-                    counts = a.get_subfamily_counts()
+                    a = Analysis(seg_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, show_progress=False)
+                    counts = a.get_counts_by_grouping(selected_grouping)
                     segment_details[title][seg_title] = {
                         'title': seg_title,
                         'text': seg_text,
@@ -532,16 +577,16 @@ def run():
                         'extremes': a.get_latinate_passage_extremes(),
                     }
 
-                    for subfam, pct in counts.items():
+                    for grp_cat, pct in counts.items():
                         all_segment_rows.append({
                             'Text': title,
                             'Segment': seg_title,
-                            'Subfamily': subfam,
+                            'Category': grp_cat,
                             'Percentage': pct,
                             'Word Count': seg.get('word_count', len(seg_text.split()))
                         })
 
-                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, depth=selected_depth, show_progress=False)
+                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, show_progress=False)
                 overall_text_details[title] = {
                     'analysis': full_a,
                     'html_clean': full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=False),
@@ -554,6 +599,7 @@ def run():
             progress_bar.empty()
             st.session_state['macroetym_results'] = {
                 'mode': 'divided',
+                'grouping': selected_grouping,
                 'all_segment_rows': all_segment_rows,
                 'segment_details': segment_details,
                 'overall_text_details': overall_text_details,
@@ -572,8 +618,8 @@ def run():
                     f"Analyzing {t_title} ({idx+1}/{len(target_items)})..."
                 )
 
-                a = Analysis(t_text, lang=selected_lang, conn=conn, depth=selected_depth, show_progress=False)
-                counts = a.get_subfamily_counts()
+                a = Analysis(t_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, show_progress=False)
+                counts = a.get_counts_by_grouping(selected_grouping)
                 undivided_details.append({
                     'title': t_title,
                     'analysis': a,
@@ -584,16 +630,17 @@ def run():
                     'uncommon': a.get_uncommon_and_unclassified_words(),
                 })
 
-                for subfam, pct in counts.items():
+                for grp_cat, pct in counts.items():
                     overall_counts_list.append({
                         'Text': t_title,
-                        'Subfamily': subfam,
+                        'Category': grp_cat,
                         'Percentage': pct
                     })
 
             progress_bar.empty()
             st.session_state['macroetym_results'] = {
                 'mode': 'undivided',
+                'grouping': selected_grouping,
                 'overall_counts_list': overall_counts_list,
                 'undivided_details': undivided_details,
             }
@@ -606,6 +653,8 @@ def run():
         return
 
     st.header("Analysis Results")
+    saved_grouping = results.get('grouping', 'subfamily')
+    axis_label = GROUPING_AXIS_LABELS.get(saved_grouping, "Category")
 
     if results['mode'] == 'divided':
         all_segment_rows = results['all_segment_rows']
@@ -616,24 +665,25 @@ def run():
             st.subheader("Etymological Progression Across Chapters / Segments")
             st.caption("💡 **Tip:** Click on any bar in the chart below (or use the dropdown) to inspect that chapter or 500-word window with interactive word annotations!")
             seg_df = pd.DataFrame(all_segment_rows)
+            dynamic_colors = {k: Analysis.get_category_color(k) for k in seg_df['Category'].unique()}
 
             for t_name, t_group in seg_df.groupby('Text', sort=False):
-                st.markdown(f"#### {t_name} — Subfamily Progression")
+                st.markdown(f"#### {t_name} — {axis_label} Progression")
                 fig_stacked = px.bar(
                     t_group,
                     x='Segment',
                     y='Percentage',
-                    color='Subfamily',
-                    color_discrete_map=FAMILY_COLORS,
-                    title=f"Etymological Subfamily Progression: {t_name} (Click a bar to view annotated segment)",
-                    labels={'Percentage': 'Percentage (%)', 'Segment': 'Chapter / Segment'},
+                    color='Category',
+                    color_discrete_map=dynamic_colors,
+                    title=f"Etymological {axis_label} Progression: {t_name} (Click a bar to view annotated segment)",
+                    labels={'Percentage': 'Percentage (%)', 'Segment': 'Chapter / Segment', 'Category': axis_label},
                     hover_data=['Word Count']
                 )
                 fig_stacked.update_layout(
                     barmode='stack',
                     yaxis=dict(title="Percentage (%)", range=[0, 100]),
                     xaxis=dict(title="Chapter / Segment"),
-                    legend_title_text="Macro Subfamily",
+                    legend_title_text=axis_label,
                     margin=dict(t=50, l=25, r=25, b=25),
                     clickmode='event+select'
                 )
@@ -693,15 +743,16 @@ def run():
             comp_df = pd.DataFrame(overall_counts_list)
             fig_comp = px.bar(
                 comp_df,
-                x='Subfamily',
+                x='Category',
                 y='Percentage',
                 color='Text',
                 barmode='group',
-                title="Macro-Etymological Subfamily Comparison Across Selected Texts",
-                labels={'Percentage': 'Percentage (%)', 'Subfamily': 'Macro Subfamily'}
+                title=f"Macro-Etymological {axis_label} Comparison Across Selected Texts",
+                labels={'Percentage': 'Percentage (%)', 'Category': axis_label}
             )
             fig_comp.update_layout(
                 yaxis=dict(title="Percentage (%)"),
+                xaxis=dict(title=axis_label),
                 margin=dict(t=50, l=25, r=25, b=25)
             )
             st.plotly_chart(fig_comp, use_container_width=True, key="shared_comp_chart")
