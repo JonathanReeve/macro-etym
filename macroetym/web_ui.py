@@ -13,6 +13,28 @@ import sys
 # Define a consistent color palette for language subfamilies
 FAMILY_COLORS = Analysis.FAMILY_COLORS
 
+DEPTH_DESCRIPTIONS = {
+    "shallow": (
+        "**Shallow (Modern):** Stops at the immediate parent language stage (e.g., *Middle English* for English texts). "
+        "Note that because most words passed through Middle English regardless of whether they came from Old English or Old French, "
+        "this depth does not attribute words that are ultimately of French or Latin origin unless they were borrowed directly into Modern English."
+    ),
+    "medium": (
+        "**Medium (Medieval) [Default]:** Ignores internal historical stages of the current language (like Middle English) and traces words back to "
+        "Old English / Proto-Germanic vs. Old French / Latin, stopping at the Romance stage before Proto-Indo-European. "
+        "This provides the classic **Germanic vs. Latinate** macro-etymological distinction."
+    ),
+    "medium2": (
+        "**Medium 2 (Romance Granularity):** Like *Medium (Medieval)*, but differentiates between words that entered English via French "
+        "(*Latin → Old French → English*, classified as **French**) and words borrowed directly from Latin (*Latin → English*, classified as **Latin**), "
+        "rather than lumping them together under *Latinate*."
+    ),
+    "deep": (
+        "**Deep (Antiquity):** Traces every word all the way back to its deepest known ancestor in Wiktionary "
+        "(such as *Proto-Indo-European*, *Proto-Germanic*, *Ancient Greek*, or *Sanskrit*), without stopping at Romance stages or stripping Proto-Indo-European."
+    ),
+}
+
 def inject_custom_css():
     st.markdown("""
         <style>
@@ -89,27 +111,58 @@ def render_step_header(number, title):
         </div>
     """, unsafe_allow_html=True)
 
-def render_passage_extremes_section(t_title, extremes):
+def render_annotated_text_section(t_title, html_clean, html_badges, key_suffix=""):
+    st.markdown(f"#### 📖 Interactive Annotated Text ({t_title})")
+    col_toggle, col_dl = st.columns([3, 1])
+    with col_toggle:
+        clean_view = st.toggle(
+            "Clean Reading View (color-code words instead of showing family boxes)",
+            value=True,
+            key=f"clean_toggle_main_{t_title}_{key_suffix}",
+            help="When enabled, words are colored directly by their language family (e.g. blue for Germanic, orange for Latinate). Hover over any word to see its family, or click it to expand its full etymological derivation."
+        )
+    chosen_html = html_clean if clean_view else html_badges
+    with col_dl:
+        st.download_button(
+            label="⬇️ Download Annotated HTML",
+            data=chosen_html,
+            file_name=f"{t_title.lower().replace(' ', '_')}_annotated.html",
+            mime="text/html",
+            key=f"dl_html_{t_title}_{key_suffix}",
+            help="Download a standalone, browser- and machine-readable HTML file of this annotated text (includes an interactive view switch inside the page)."
+        )
+    components.html(chosen_html, height=480, scrolling=True)
+
+def render_passage_extremes_section(t_title, extremes, key_suffix=""):
     if not extremes:
         return
     st.markdown(f"#### 🎯 Most & Least Latinate Passages ({t_title})")
+    clean_passages = st.toggle(
+        "Clean Reading View for Passages",
+        value=True,
+        key=f"clean_toggle_passages_{t_title}_{key_suffix}",
+        help="Switch between Clean Reading View (color-coded text with hover tooltips) and Badge Box View for the passages below."
+    )
     col_most, col_least = st.columns(2)
     most = extremes['most_latinate']
     least = extremes['least_latinate']
+
+    most_html = most.get('html_clean', most['html']) if clean_passages else most.get('html_badges', most['html'])
+    least_html = least.get('html_clean', least['html']) if clean_passages else least.get('html_badges', least['html'])
 
     with col_most:
         st.markdown(
             f"**🔥 Most Latinate Passage** — **{most['latinate_pct']:.1f}% Latinate** "
             f"({most['germanic_pct']:.1f}% Germanic, {most['word_count']} words)"
         )
-        components.html(most['html'], height=320, scrolling=True)
+        components.html(most_html, height=340, scrolling=True)
 
     with col_least:
         st.markdown(
             f"**❄️ Least Latinate Passage** — **{least['latinate_pct']:.1f}% Latinate** "
             f"({least['germanic_pct']:.1f}% Germanic, {least['word_count']} words)"
         )
-        components.html(least['html'], height=320, scrolling=True)
+        components.html(least_html, height=340, scrolling=True)
 
 def render_uncommon_families_section(t_title, uncommon_map):
     st.markdown(f"#### 🔍 Uncommon Language Families & Unclassified Words ({t_title})")
@@ -120,7 +173,6 @@ def render_uncommon_families_section(t_title, uncommon_map):
     st.caption(
         "Click on any word below to expand its full etymological derivation and inspect why it was classified under that language family."
     )
-    # Sort families so named uncommon families appear first (sorted by word count descending), and Unclassified last
     sorted_fams = sorted(
         uncommon_map.keys(),
         key=lambda k: (1 if k == 'Unclassified' else 0, -sum(it['count'] for it in uncommon_map[k]), k)
@@ -131,11 +183,16 @@ def render_uncommon_families_section(t_title, uncommon_map):
         total_occ = sum(it['count'] for it in items)
         with st.expander(f"{sf} — {len(items)} unique word(s), {total_occ} occurrence(s)", expanded=(sf != 'Unclassified')):
             cards_html = " ".join(it['card_html'] for it in items)
-            doc_html = Analysis.wrap_annotated_html_document(cards_html, title=f"{sf} Words")
+            doc_html = Analysis.wrap_annotated_html_document(
+                cards_html,
+                title=f"{sf} Words",
+                default_clean_view=False,
+                show_toolbar=False
+            )
             est_height = min(400, max(130, 85 + (len(items) // 5) * 45))
             components.html(doc_html, height=est_height, scrolling=True)
 
-def render_detailed_breakdown(t_title, a_obj, full_html, extremes, uncommon_map):
+def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, extremes, uncommon_map):
     st.subheader(f"Detailed Analysis: {t_title}")
     family_stats = a_obj.get_family_stats()
 
@@ -178,22 +235,17 @@ def render_detailed_breakdown(t_title, a_obj, full_html, extremes, uncommon_map)
             fig_tree.update_layout(margin=dict(t=50, l=25, r=25, b=25))
             st.plotly_chart(fig_tree, use_container_width=True, key=f"treemap_{t_title}")
 
-    # Passages with Most / Least Latinate words
-    render_passage_extremes_section(t_title, extremes)
+    st.markdown("---")
+    # 1. Interactive Annotated Text FIRST
+    render_annotated_text_section(t_title, html_clean, html_badges, key_suffix="undiv")
 
-    # Uncommon Language Families & Unclassified Words
+    st.markdown("---")
+    # 2. Most & Least Latinate Passages SECOND
+    render_passage_extremes_section(t_title, extremes, key_suffix="undiv")
+
+    st.markdown("---")
+    # 3. Uncommon Language Families & Unclassified Words THIRD
     render_uncommon_families_section(t_title, uncommon_map)
-
-    # Annotated text
-    with st.expander(f"📖 Interactive Annotated Text for {t_title}", expanded=False):
-        st.download_button(
-            label=f"⬇️ Download Annotated HTML ({t_title})",
-            data=full_html,
-            file_name=f"{t_title.lower().replace(' ', '_')}_annotated.html",
-            mime="text/html",
-            key=f"dl_html_{t_title}"
-        )
-        components.html(full_html, height=500, scrolling=True)
 
 def run():
     st.set_page_config(
@@ -203,7 +255,7 @@ def run():
     )
     inject_custom_css()
     st.title("📜 The Macro-Etymological Analyzer")
-    st.markdown("Analyze language family lineages (Germanic, Latinate, Sinitic, Japonic, etc.) across texts, chapters, and windowed progressions.")
+    st.markdown("Analyze language family lineages (Germanic, Latinate, French, Latin, Sinitic, Japonic, etc.) across texts, chapters, and windowed progressions.")
 
     # --- STEP 1: SELECT TEXT(S) ---
     render_step_header(1, "Select Text(s)")
@@ -211,7 +263,10 @@ def run():
     books_meta = TextLoader.get_books_metadata()
     selected_book_ids = []
 
-    st.markdown("##### Standard Ebooks Library (Select one or more):")
+    st.markdown(
+        "##### Standard Ebooks Library (Select one or more):",
+        help="Pre-loaded Standard Ebooks editions with full chapter structure."
+    )
     cols = st.columns(len(books_meta))
     
     for idx, book in enumerate(books_meta):
@@ -224,7 +279,11 @@ def run():
             st.markdown(f'<div class="book-title">{html_lib.escape(book["title"])}</div>', unsafe_allow_html=True)
             st.markdown(f'<div class="book-author">{html_lib.escape(book["author"])}</div>', unsafe_allow_html=True)
             
-            is_checked = st.checkbox("Select", key=f"chk_{book['id']}")
+            is_checked = st.checkbox(
+                "Select",
+                key=f"chk_{book['id']}",
+                help=f"Include '{book['title']}' by {book['author']} in the analysis."
+            )
             if is_checked:
                 selected_book_ids.append(book['id'])
 
@@ -233,7 +292,12 @@ def run():
     
     with col_up:
         st.markdown("##### Custom File Upload")
-        uploaded_files = st.file_uploader("Drag and drop custom file(s) (.txt)", type=['txt'], accept_multiple_files=True)
+        uploaded_files = st.file_uploader(
+            "Drag and drop custom file(s) (.txt)",
+            type=['txt'],
+            accept_multiple_files=True,
+            help="Upload one or more UTF-8 plain text (.txt) files from your computer to analyze or compare."
+        )
     
     with col_txt:
         st.markdown("##### Preloaded Plain Text Files")
@@ -241,7 +305,11 @@ def run():
         plain_files = []
         if os.path.exists(preloaded_dir):
             plain_files = sorted([f for f in os.listdir(preloaded_dir) if f.endswith('.txt')])
-        selected_plain_files = st.multiselect("Choose plain text files from texts/ directory:", options=plain_files)
+        selected_plain_files = st.multiselect(
+            "Choose plain text files from texts/ directory:",
+            options=plain_files,
+            help="Select pre-bundled plain text samples (English, French, Japanese, etc.) from the repository's texts/ folder."
+        )
 
     # Check command line argument fallback if nothing selected
     cli_text = None
@@ -254,17 +322,22 @@ def run():
             except Exception:
                 pass
 
-    # --- STEP 2: TRUNCATION, DIVISION & ANALYSIS OPTIONS ---
-    render_step_header(2, "Truncation, Division & Analysis Options")
+    # --- STEP 2: TRUNCATION, DIVISION & LANGUAGE OPTIONS ---
+    render_step_header(2, "Truncation, Division & Language Options")
     
-    col_trunc, col_div, col_lang, col_opt = st.columns(4)
+    col_trunc, col_div, col_lang = st.columns(3)
 
     with col_trunc:
         truncate_mode = st.radio(
             "Text Truncation Mode",
             options=["Truncate to first 2000 words", "Truncate to first chapter", "Don't truncate"],
             index=0,
-            help="Truncate long texts before analysis so you don't have to analyze the entire book each time."
+            help=(
+                "Controls how much of each selected text is analyzed:\n\n"
+                "• **Truncate to first 2000 words (Default):** Fast and ideal for inspecting a representative sample.\n"
+                "• **Truncate to first chapter:** Analyzes only Chapter 1 of the book.\n"
+                "• **Don't truncate:** Analyzes the entire book or file (may take longer for full novels)."
+            )
         )
     
     with col_div:
@@ -272,33 +345,69 @@ def run():
             "Text Division Mode",
             options=["Don't divide", "Divide by chapter", "Divide by 500-word window"],
             index=0,
-            help="Choose how texts should be split for progression analysis."
+            help=(
+                "Controls whether the text is analyzed as a single unit or split into sequential segments:\n\n"
+                "• **Don't divide:** Computes overall statistics, treemap, and full annotated text.\n"
+                "• **Divide by chapter:** Splits the book into chapters and plots a stacked bar chart across chapters.\n"
+                "• **Divide by 500-word window:** Splits the text into consecutive 500-word windows to visualize etymological progression."
+            )
         )
 
     with col_lang:
         selected_lang = st.selectbox(
-            "Language",
+            "Text Language",
             options=["auto", "eng", "jpn", "fra", "deu", "spa", "ita", "rus", "zho", "kor"],
             format_func=lambda x: {
                 "auto": "Automatic Detection",
-                "eng": "English",
-                "jpn": "Japanese",
-                "fra": "French",
-                "deu": "German",
-                "spa": "Spanish",
-                "ita": "Italian",
-                "rus": "Russian",
-                "zho": "Chinese",
-                "kor": "Korean",
+                "eng": "English (eng)",
+                "jpn": "Japanese (jpn)",
+                "fra": "French (fra)",
+                "deu": "German (deu)",
+                "spa": "Spanish (spa)",
+                "ita": "Italian (ita)",
+                "rus": "Russian (rus)",
+                "zho": "Chinese (zho)",
+                "kor": "Korean (kor)",
             }.get(x, x),
-            index=0
+            index=0,
+            help="Select the language of the input text, or leave on 'Automatic Detection' to infer the language from script and stopword frequencies."
         )
 
-    with col_opt:
-        st.write("##### Options")
-        ignore_current = st.checkbox("Ignore current language and its middle variants", value=True)
+    # --- STEP 3: ETYMOLOGICAL DEPTH ---
+    render_step_header(3, "Etymological Depth")
+    st.markdown(
+        "Choose how far back in time the analyzer should trace each word's etymological lineage. "
+        "Because languages evolve through multiple historical stages (for example, *Proto-Indo-European → Proto-Italic → Latin → Old French → Middle English → Modern English*), "
+        "where we stop along the chain determines how words are grouped."
+    )
 
-    # --- STEP 3: ANALYZE BUTTON & EXECUTION ---
+    col_depth_sel, col_depth_info = st.columns([1, 2])
+    with col_depth_sel:
+        selected_depth = st.radio(
+            "Select Etymological Depth",
+            options=["shallow", "medium", "medium2", "deep"],
+            index=1,
+            format_func=lambda x: {
+                "shallow": "Shallow (Modern)",
+                "medium": "Medium (Medieval) — Default",
+                "medium2": "Medium 2 (Latin vs. French)",
+                "deep": "Deep (Antiquity / PIE)",
+            }[x],
+            help=(
+                "• **Shallow (Modern):** Stops at Middle English.\n"
+                "• **Medium (Medieval):** Classic Germanic vs. Latinate split (default).\n"
+                "• **Medium 2 (Latin vs. French):** Distinguishes direct Latin borrowings from French-mediated borrowings.\n"
+                "• **Deep (Antiquity):** Traces all the way back to Proto-Indo-European, Sanskrit, etc."
+            )
+        )
+
+    with col_depth_info:
+        st.info(DEPTH_DESCRIPTIONS[selected_depth])
+        with st.expander("📚 Compare all 4 Etymological Depth modes in detail"):
+            for d_key, d_desc in DEPTH_DESCRIPTIONS.items():
+                st.markdown(f"- {d_desc}")
+
+    # --- STEP 4: ANALYZE BUTTON & EXECUTION ---
     st.markdown("---")
     analyze_button = st.button("🚀 Analyze Text(s)", type="primary", use_container_width=True)
 
@@ -379,8 +488,8 @@ def run():
 
         if has_divided:
             all_segment_rows = []
-            segment_details = {}  # (t_title, seg_title) -> dict
-            overall_text_details = {}  # t_title -> dict
+            segment_details = {}
+            overall_text_details = {}
             total_segments = sum(len(item['segments']) for item in target_items if item.get('divided'))
             processed_segments = 0
 
@@ -402,13 +511,13 @@ def run():
                         f"Analyzing {title} - {seg_title} ({processed_segments}/{total_segments})..."
                     )
 
-                    a = Analysis(seg_text, lang=selected_lang, conn=conn, current=not ignore_current, show_progress=False)
+                    a = Analysis(seg_text, lang=selected_lang, conn=conn, depth=selected_depth, show_progress=False)
                     counts = a.get_subfamily_counts()
-                    seg_html = a.render_annotated_html(title=f"{title} — {seg_title}")
                     segment_details[title][seg_title] = {
                         'title': seg_title,
                         'text': seg_text,
-                        'html': seg_html,
+                        'html_clean': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=True),
+                        'html_badges': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=False),
                         'counts': counts,
                         'word_count': seg.get('word_count', len(seg_text.split())),
                         'uncommon': a.get_uncommon_and_unclassified_words(),
@@ -424,11 +533,11 @@ def run():
                             'Word Count': seg.get('word_count', len(seg_text.split()))
                         })
 
-                # Also compute overall text extremes and uncommon words across the combined text
-                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, current=not ignore_current, show_progress=False)
+                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, depth=selected_depth, show_progress=False)
                 overall_text_details[title] = {
                     'analysis': full_a,
-                    'html': full_a.render_annotated_html(title=title),
+                    'html_clean': full_a.render_annotated_html(title=title, default_clean_view=True),
+                    'html_badges': full_a.render_annotated_html(title=title, default_clean_view=False),
                     'extremes': full_a.get_latinate_passage_extremes(),
                     'uncommon': full_a.get_uncommon_and_unclassified_words(),
                 }
@@ -454,12 +563,13 @@ def run():
                     f"Analyzing {t_title} ({idx+1}/{len(target_items)})..."
                 )
 
-                a = Analysis(t_text, lang=selected_lang, conn=conn, current=not ignore_current, show_progress=False)
+                a = Analysis(t_text, lang=selected_lang, conn=conn, depth=selected_depth, show_progress=False)
                 counts = a.get_subfamily_counts()
                 undivided_details.append({
                     'title': t_title,
                     'analysis': a,
-                    'html': a.render_annotated_html(title=t_title),
+                    'html_clean': a.render_annotated_html(title=t_title, default_clean_view=True),
+                    'html_badges': a.render_annotated_html(title=t_title, default_clean_view=False),
                     'extremes': a.get_latinate_passage_extremes(),
                     'uncommon': a.get_uncommon_and_unclassified_words(),
                 })
@@ -529,7 +639,6 @@ def run():
                 seg_map = segment_details.get(t_name, {})
                 seg_names = list(seg_map.keys())
 
-                # Determine clicked segment from Plotly chart selection event
                 clicked_seg = None
                 if event and hasattr(event, "selection") and event.selection and event.selection.get("points"):
                     pt = event.selection["points"][0]
@@ -542,19 +651,26 @@ def run():
                     f"Select Chapter / Segment of {t_name} to view annotated text:",
                     options=seg_names,
                     index=default_idx,
-                    key=f"seg_select_{t_name}"
+                    key=f"seg_select_{t_name}",
+                    help="Select a chapter or 500-word segment (or click its bar in the chart above) to inspect its annotated text below."
                 )
 
+                # 1. Interactive Annotated Text FIRST (for selected segment)
                 if selected_seg_name and selected_seg_name in seg_map:
                     s_info = seg_map[selected_seg_name]
-                    st.markdown(f"##### 📖 Annotated Segment: **{selected_seg_name}** ({s_info['word_count']} words)")
-                    components.html(s_info['html'], height=420, scrolling=True)
+                    render_annotated_text_section(
+                        f"{t_name} — {selected_seg_name} ({s_info['word_count']} words)",
+                        s_info['html_clean'],
+                        s_info['html_badges'],
+                        key_suffix=f"seg_{t_name}"
+                    )
 
-                # Also show overall Most/Least Latinate Passages and Uncommon/Unclassified words for this text
+                # 2. Most & Least Latinate Passages SECOND, then 3. Uncommon Families THIRD
                 if t_name in overall_text_details:
                     ov = overall_text_details[t_name]
                     st.markdown("---")
-                    render_passage_extremes_section(t_name, ov['extremes'])
+                    render_passage_extremes_section(t_name, ov['extremes'], key_suffix=f"div_{t_name}")
+                    st.markdown("---")
                     render_uncommon_families_section(t_name, ov['uncommon'])
 
     else:
@@ -583,7 +699,8 @@ def run():
             render_detailed_breakdown(
                 t_title=item_detail['title'],
                 a_obj=item_detail['analysis'],
-                full_html=item_detail['html'],
+                html_clean=item_detail['html_clean'],
+                html_badges=item_detail['html_badges'],
                 extremes=item_detail['extremes'],
                 uncommon_map=item_detail['uncommon']
             )
