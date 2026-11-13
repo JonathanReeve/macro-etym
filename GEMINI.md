@@ -112,6 +112,12 @@ This upgrade will make the tool dramatically more accurate and capable of handli
   - [x] Place **Most Latinate Passage** and **Least Latinate Passage** on their own full-width rows instead of side-by-side columns.
   - [x] Improve word cloud layout and legibility inside the Phylogenetic Hierarchy (horizontally and vertically centered in boxes, generous tile padding, balanced font sizing).
   - [x] Remove "Preloaded Plain Text Files" from Step 1 of the Web UI and add a prominent `--- AND / OR ---` divider between the **Standard Ebooks Library** and **Custom File Upload**.
+- [ ] **Medieval Horizon Language Normalization & Chart Refinements**:
+  - [ ] Unify Latin period/register codes (`LL.`, `ML.`, `VL.`, `NL.`, `la-lat`, `la-med`, `la-vul`, `la-new`, `itc-ola`, etc.) under **Latin** (`la`).
+  - [ ] At `Medieval` depth, trace `French` (`fr`/`fra`) and `Middle French` (`frm`) back to **Old French** (`fro`), and trace `Middle English` (`enm`) back to **Old English** (`ang`) (checking derivational stems first for `-ly`/`-ness`/`-ed`/`-ing` words).
+  - [ ] Make the `"Other"` threshold in the Language/Family Percentages chart more permissive (especially when grouping by Language Family, so families like Hellenic, Celtic, Semitic, and Indigenous American are not collapsed into `"Other"`).
+  - [ ] Change `"--- AND / OR ---"` to `"and / or"` without hyphens.
+  - [ ] Color individual languages in the Phylogenetic Hierarchy treemap with distinct shades within their parent language family's color palette while preserving the canonical family colors for the major categories.
 
 
 # Building and Running
