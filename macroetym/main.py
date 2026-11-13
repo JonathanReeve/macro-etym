@@ -205,9 +205,21 @@ class Analysis():
     }
 
     @classmethod
-    def collapse_small_categories_with_details(cls, counts_dict, min_pct=0.5):
+    def get_default_collapse_threshold(cls, grouping='subfamily'):
         """
-        Collapses categories with percentage < min_pct into 'Other'.
+        Returns the default percentage threshold below which minor categories are collapsed into 'Other'.
+        - For 'language': 0.15% (collapses 0.0%-0.1% tail languages when 2+ exist).
+        - For 'subfamily' / 'family' / 'top': 0.08% (only collapses categories that round to 0.0% when 2+ exist,
+          preserving families like Hellenic, Semitic, Celtic, Indigenous American, etc.).
+        """
+        if grouping == 'language':
+            return 0.15
+        return 0.08
+
+    @classmethod
+    def collapse_small_categories_with_details(cls, counts_dict, min_pct=0.15):
+        """
+        Collapses categories with percentage < min_pct into 'Other' (when at least 2 categories fall below min_pct).
         Returns (collapsed_dict, other_details_str) where other_details_str lists the collapsed categories.
         """
         if not counts_dict or min_pct <= 0:
@@ -224,6 +236,12 @@ class Analysis():
         if not kept and collapsed_items:
             # Fallback if all categories were below threshold
             return dict(counts_dict), ""
+        # If only 1 category fell below threshold (and 'Other' wasn't already present), keep its real name
+        # instead of replacing 1 category bar with 1 'Other' bar
+        if len(collapsed_items) == 1 and "Other" not in kept:
+            cat, pct = collapsed_items[0]
+            kept[cat] = pct
+            return kept, ""
         if collapsed_items:
             kept["Other"] = kept.get("Other", 0.0) + other_sum
             collapsed_items.sort(key=lambda x: -x[1])
@@ -232,7 +250,7 @@ class Analysis():
         return kept, ""
 
     @classmethod
-    def collapse_small_categories(cls, counts_dict, min_pct=0.5):
+    def collapse_small_categories(cls, counts_dict, min_pct=0.15):
         """
         Collapses categories with percentage < min_pct into 'Other'.
         """
@@ -248,6 +266,86 @@ class Analysis():
         palette = ["#2563eb", "#ea580c", "#0d9488", "#9333ea", "#dc2626", "#ca8a04", "#0284c7", "#4f46e5", "#16a34a", "#db2777"]
         idx = sum(ord(c) for c in str(category_name)) % len(palette)
         return palette[idx]
+
+    TREEMAP_LANGUAGE_COLORS = {
+        # Germanic shades (around #1f77b4 blue)
+        "Old English": "#2563eb",
+        "Old Norse": "#0891b2",
+        "Middle English": "#3b82f6",
+        "English": "#60a5fa",
+        "Middle Low German": "#4f46e5",
+        "Low German": "#4f46e5",
+        "Dutch": "#0284c7",
+        "Middle Dutch": "#0369a1",
+        "Old Dutch": "#075985",
+        "Vlaams": "#0ea5e9",
+        "German": "#1d4ed8",
+        "Old High German": "#1e40af",
+        "Middle High German": "#3730a3",
+        "Old Saxon": "#0e7490",
+        "Scots": "#38bdf8",
+        "Yiddish": "#4338ca",
+        "Frankish": "#6366f1",
+        "Proto-Germanic": "#1e3a8a",
+        "Proto-West Germanic": "#1d4ed8",
+        # Latinate shades (around #ff7f0e orange / warm red-amber)
+        "Old French": "#ea580c",
+        "Latin": "#dc2626",
+        "Anglo-Norman": "#f59e0b",
+        "Old Norman": "#d97706",
+        "Norman": "#d97706",
+        "Middle French": "#f97316",
+        "French": "#fb923c",
+        "Italian": "#e11d48",
+        "Old Italian": "#be123c",
+        "Spanish": "#ca8a04",
+        "Old Spanish": "#a16207",
+        "Portuguese": "#b45309",
+        "Old Portuguese": "#92400e",
+        "Old Provençal": "#ef4444",
+        "Occitan": "#f43f5e",
+        # Hellenic shades (around #9467bd purple)
+        "Ancient Greek": "#7c3aed",
+        "Greek": "#9333ea",
+        "Medieval Greek": "#6d28d9",
+        # Semitic shades (around #17becf cyan/teal)
+        "Hebrew": "#0d9488",
+        "Ancient Hebrew": "#0f766e",
+        "Biblical Hebrew": "#0f766e",
+        "Arabic": "#0891b2",
+        "Aramaic": "#06b6d4",
+        # Indigenous American shades (around #1b9e77 teal-green)
+        "Cherokee": "#059669",
+        "Choctaw": "#10b981",
+        "Munsee": "#047857",
+        "Algic": "#0d9488",
+    }
+
+    @classmethod
+    def get_treemap_language_color(cls, lang_name, subfamily=None):
+        """
+        Returns a distinct shade for an individual language node inside the Phylogenetic Hierarchy
+        treemap so sibling languages are visually differentiated while staying within their
+        parent subfamily's color family.
+        """
+        if lang_name in cls.TREEMAP_LANGUAGE_COLORS:
+            return cls.TREEMAP_LANGUAGE_COLORS[lang_name]
+        base_hex = cls.FAMILY_COLORS.get(subfamily) or cls.FAMILY_COLORS.get(lang_name) or "#64748b"
+        base_hex = base_hex.lstrip("#")
+        if len(base_hex) != 6:
+            return "#64748b"
+        import colorsys
+        r, g, b = (int(base_hex[i:i+2], 16) / 255.0 for i in (0, 2, 4))
+        h, l, s = colorsys.rgb_to_hls(r, g, b)
+        # Deterministic slight hue and lightness shift within the parent color family
+        hash_val = sum((i + 1) * ord(c) for i, c in enumerate(str(lang_name)))
+        h_shift = ((hash_val % 9) - 4) * 0.012
+        l_shift = ((hash_val // 9 % 7) - 3) * 0.045
+        new_h = (h + h_shift) % 1.0
+        new_l = min(0.68, max(0.28, l + l_shift))
+        new_s = min(0.90, max(0.45, s))
+        nr, ng, nb = colorsys.hls_to_rgb(new_h, new_l, new_s)
+        return f"#{int(nr*255):02x}{int(ng*255):02x}{int(nb*255):02x}"
     # Historical date ranges (First_Year, Last_Year) from Glottolog-CLDF & ISO 639-3 historical linguistic periods
     HISTORICAL_PERIODS = {
         # Modern (1500 CE - present)
@@ -634,7 +732,8 @@ class Analysis():
         custom_names = {
             'eng': 'English', 'en': 'English', 'enm': 'Middle English', 'ang': 'Old English',
             'fra': 'French', 'fr': 'French', 'fro': 'Old French', 'frm': 'Middle French', 'fr-lou': 'Louisiana French',
-            'lat': 'Latin', 'la': 'Latin', 'LL.': 'Late Latin', 'LL': 'Late Latin', 'VL.': 'Vulgar Latin', 'VL': 'Vulgar Latin', 'ML.': 'Medieval Latin', 'ML': 'Medieval Latin',
+            'lat': 'Latin', 'la': 'Latin', 'LL.': 'Latin', 'LL': 'Latin', 'VL.': 'Latin', 'VL': 'Latin', 'ML.': 'Latin', 'ML': 'Latin',
+            'NL.': 'Latin', 'NL': 'Latin', 'la-lat': 'Latin', 'la-med': 'Latin', 'la-vul': 'Latin', 'la-new': 'Latin', 'la-ecc': 'Latin', 'itc-ola': 'Latin',
             'deu': 'German', 'de': 'German', 'goh': 'Old High German', 'mhd': 'Middle High German', 'gmh': 'Middle High German',
             'nds': 'Low German', 'gml': 'Middle Low German', 'osx': 'Old Saxon', 'ofs': 'Old Frisian',
             'nld': 'Dutch', 'nl': 'Dutch', 'dum': 'Middle Dutch', 'odt': 'Old Dutch',
@@ -653,8 +752,8 @@ class Analysis():
             'gmq-osw': 'Old Swedish', 'gmq-oda': 'Old Danish',
             'roa': 'Romance', 'itc': 'Italic', 'cel': 'Celtic', 'sla': 'Slavic', 'bat': 'Baltic', 'bsl': 'Balto-Slavic',
             'grk': 'Hellenic', 'iir': 'Indo-Iranian', 'ira': 'Iranian', 'inc': 'Indo-Aryan', 'sem': 'Semitic', 'afa': 'Afroasiatic',
-            'roa-opt': 'Old Portuguese', 'roa-ole': 'Old Leonese', 'roa-oit': 'Old Italian', 'itc-ola': 'Old Latin',
-            'fro-nor': 'Old Norman', 'la-lat': 'Late Latin', 'urj-fin-pro': 'Proto-Finnic', 'urj-pro': 'Proto-Uralic',
+            'roa-opt': 'Old Portuguese', 'roa-ole': 'Old Leonese', 'roa-oit': 'Old Italian',
+            'fro-nor': 'Old Norman', 'urj-fin-pro': 'Proto-Finnic', 'urj-pro': 'Proto-Uralic',
             'trk-pro': 'Proto-Turkic', 'poz-pro': 'Proto-Malayo-Polynesian', 'poz-pol-pro': 'Proto-Polynesian',
             'dra-pro': 'Proto-Dravidian', 'syd-pro': 'Proto-Samoyedic', 'iir-pro': 'Proto-Indo-Iranian',
             'ira-pro': 'Proto-Iranian', 'inc-pro': 'Proto-Indo-Aryan', 'phi-pro': 'Proto-Philippine',
@@ -961,6 +1060,25 @@ class Analysis():
         res = []
         if cleaned_chains:
             res = cleaned_chains
+            # If the word only resolved to Middle English ('enm') at depth 0 (e.g. a derived -ly/-ness/-ing/-ed word),
+            # check base_terms and derivational fallbacks to see if its root stem traces deeper
+            if depth == 0 and res == ['enm'] and self.depth != 'modern':
+                deeper_chains = []
+                for bt in base_terms:
+                    if bt.lower() != word_key:
+                        bt_chains = self._fetch_word_etymologies(bt, depth=depth+1)
+                        if bt_chains and bt_chains != ['enm']:
+                            deeper_chains = [f"enm > {c}" if not c.startswith('enm') else c for c in bt_chains]
+                            break
+                if not deeper_chains:
+                    for cand in self._get_derivational_fallbacks(word_key):
+                        if cand and cand.lower() != word_key and len(cand) >= 2:
+                            cand_chains = self._fetch_word_etymologies(cand, depth=depth+1)
+                            if cand_chains and cand_chains != ['enm']:
+                                deeper_chains = [f"enm > {c}" if not c.startswith('enm') else c for c in cand_chains]
+                                break
+                if deeper_chains:
+                    res = deeper_chains
         elif text_lang_mentions:
             res = [' > '.join(dict.fromkeys(text_lang_mentions))]
         elif base_terms:
@@ -1002,15 +1120,19 @@ class Analysis():
         if not chains:
             return None
 
+        latin_subcodes = {'lat', 'LL.', 'LL', 'VL.', 'VL', 'ML.', 'ML', 'NL.', 'NL', 'la-lat', 'la-med', 'la-vul', 'la-new', 'la-ecc', 'itc-ola'}
+        oe_subcodes = {'ang-ws', 'ang-ang', 'ang-mer', 'ang-nor'}
+
         if self.depth == 'modern':
             steps = [s for s in chains[0].split(' > ') if s]
             non_pie = [s for s in steps if s not in ('ine-pro', 'Proto-Indo-European')]
             if non_pie:
-                return non_pie[0]
+                first_step = non_pie[0]
+                return 'la' if first_step in latin_subcodes else first_step
             return steps[0] if steps else None
 
         if self.depth == 'deep':
-            steps = [s for s in chains[0].split(' > ') if s]
+            steps = ['la' if s in latin_subcodes else ('ang' if s in oe_subcodes else s) for s in chains[0].split(' > ') if s]
             if len(steps) > 1 and steps[0] in ('ine-pro', 'Proto-Indo-European'):
                 pie_lang = steps[0]
                 rest = [s for s in steps[1:] if s not in ('ine-pro', 'Proto-Indo-European')]
@@ -1020,7 +1142,19 @@ class Analysis():
         ignore_langs = self.INTERNAL_STAGES.get(self.lang, {self.lang}) if not self.current else set()
 
         def process_chain(chain):
-            steps = [s for s in chain.split(' > ') if s]
+            raw_steps = [s for s in chain.split(' > ') if s]
+            # Normalize Latin variety subcodes to 'la' and Old English dialect subcodes to 'ang'
+            steps = []
+            for s in raw_steps:
+                if s in latin_subcodes or (s == 'itc-pro' and self.depth != 'deep'):
+                    norm_s = 'la'
+                elif s in oe_subcodes:
+                    norm_s = 'ang'
+                else:
+                    norm_s = s
+                if not steps or steps[-1] != norm_s:
+                    steps.append(norm_s)
+
             # Remove PIE root tags anywhere in the chain for non-deep horizons
             non_pie = [s for s in steps if s not in ('ine-pro', 'Proto-Indo-European')]
             if non_pie:
@@ -1035,20 +1169,56 @@ class Analysis():
                 elif self.lang in ('eng', 'en') and any(s in self.PRE_MEDIEVAL_GERMANIC for s in steps):
                     steps = ['ang']
                 # Also strip trailing generic branch codes (gem, gmq, gmw, gme) when preceded by a concrete medieval stage
-                while len(steps) > 1 and steps[-1] in ('gem', 'gmq', 'gmw', 'gme'):
+                while len(steps) > 1 and steps[-1] in ('gem', 'gmq', 'gmw', 'gme', 'gmw-msc'):
                     steps.pop()
+                steps = [s for s in steps if s != 'gmw-msc'] or ['ang']
+
+                # Strip chronologically impossible post-1100 stages (like 'frm'/'fr') if they appear after Old English ('ang')
+                if 'ang' in steps:
+                    ang_idx = steps.index('ang')
+                    steps = steps[:ang_idx + 1] + [s for s in steps[ang_idx + 1:] if s not in ('frm', 'fr', 'fra', 'enm', 'eng', 'en')]
+                    if steps[-1] == 'ang':
+                        return ' > '.join(steps), True
 
             # For English/non-Romance text, if the chain passes through a Romance language:
             if self.lang in ('eng', 'en') or self.lang not in ('fra', 'fr', 'spa', 'es', 'ita', 'it', 'por', 'pt', 'lat', 'la', 'ron', 'ro', 'cat', 'ca'):
                 romance_indices = [idx for idx, lang in enumerate(steps) if lang in self.ROMANCE_LANGS and lang not in ignore_langs]
                 if romance_indices:
                     if self.depth == 'medieval':
-                        # At the Medieval horizon (ca. 450-1350 CE), stop at the FIRST Romance stage (e.g. Old French/Anglo-Norman
-                        # if French-mediated, or Latin if borrowed directly from Latin without French mediation)
+                        # Check if chain passes through French (fro, frm, fr, fra):
+                        # At the Medieval horizon (ca. 450-1350 CE), trace French -> Middle French -> Old French ('fro')
+                        french_stages = {'fro', 'frm', 'fr', 'fra', 'French', 'Middle French', 'Old French'}
+                        fr_indices = [idx for idx, lang in enumerate(steps) if lang in french_stages]
+                        if fr_indices:
+                            if 'fro' in steps:
+                                fro_idx = steps.index('fro')
+                                return ' > '.join(steps[:fro_idx + 1]), True
+                            else:
+                                last_fr_idx = fr_indices[-1]
+                                prefix = steps[:last_fr_idx + 1]
+                                if prefix[-1] != 'fro':
+                                    prefix.append('fro')
+                                return ' > '.join(prefix), True
+                        # Otherwise stop at the first medieval Romance stage (e.g. Anglo-Norman 'xno' or direct 'la' Latin)
                         return ' > '.join(steps[:romance_indices[0] + 1]), True
                     else:
-                        # At Classical Antiquity ('classical'), trace French back to Latin
-                        return ' > '.join(steps[:romance_indices[-1] + 1]), True
+                        # At Classical Antiquity ('classical'), trace French/Romance back to Latin ('la')
+                        sub = steps[:romance_indices[-1] + 1]
+                        if sub[-1] in ('fro', 'frm', 'fr', 'fra', 'xno', 'fro-nor'):
+                            sub.append('la')
+                        return ' > '.join(sub), True
+
+            # At the Medieval horizon, if an English chain still ends at Middle English ('enm') or Modern English ('eng'/'en'),
+            # trace it back to Old English ('ang')
+            if self.depth == 'medieval' and self.lang in ('eng', 'en') and steps and steps[-1] in ('enm', 'eng', 'en'):
+                steps.append('ang')
+                return ' > '.join(steps), True
+
+            # At the Classical horizon, if a Germanic chain ends at Old/Middle English or Old Norse or Proto-West Germanic,
+            # trace it to Proto-Germanic ('gem-pro')
+            if self.depth == 'classical' and steps and steps[-1] in ('ang', 'enm', 'non', 'gmw-pro', 'gmq-pro'):
+                steps.append('gem-pro')
+                return ' > '.join(steps), True
 
             has_external = any(lang not in ignore_langs for lang in steps)
             return ' > '.join(steps), has_external

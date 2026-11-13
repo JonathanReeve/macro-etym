@@ -142,3 +142,45 @@ def test_global_stopword_exclusion_and_collapse_other():
     assert abs(collapsed["Other"] - 0.7) < 1e-6
     assert "Dutch" not in collapsed
     assert "Dutch (0.40%)" in details
+
+    # Single small category should not be renamed to 'Other'
+    fam_counts = {"Germanic": 82.0, "Latinate": 17.7, "Hellenic": 0.3}
+    fam_collapsed, fam_details = Analysis.collapse_small_categories_with_details(
+        fam_counts, min_pct=Analysis.get_default_collapse_threshold("subfamily")
+    )
+    assert "Hellenic" in fam_collapsed
+    assert "Other" not in fam_collapsed
+
+
+def test_medieval_horizon_normalization_and_treemap_colors():
+    import sqlite3
+    from pathlib import Path
+    from macroetym.main import Analysis
+    db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    # Test words that previously produced 'Middle English', 'Middle French', 'French', 'Medieval Latin', 'Late Latin'
+    a = Analysis(
+        "Whenever the artist considered the magnificent metaphysics and romantic reveries.",
+        lang="eng",
+        conn=conn,
+        depth="medieval",
+        grouping="language",
+        show_progress=False,
+    )
+    conn.close()
+    langs = set(a.get_language_counts_pct().keys())
+    assert "Middle English" not in langs
+    assert "Middle French" not in langs
+    assert "French" not in langs
+    assert "Medieval Latin" not in langs
+    assert "Late Latin" not in langs
+    assert "Old English" in langs
+    assert "Old French" in langs
+
+    # Treemap language colors should differentiate sibling languages within Germanic and Latinate
+    c_oe = Analysis.get_treemap_language_color("Old English", "Germanic")
+    c_on = Analysis.get_treemap_language_color("Old Norse", "Germanic")
+    c_of = Analysis.get_treemap_language_color("Old French", "Latinate")
+    c_la = Analysis.get_treemap_language_color("Latin", "Latinate")
+    assert c_oe != c_on
+    assert c_of != c_la
