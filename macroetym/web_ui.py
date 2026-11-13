@@ -252,7 +252,8 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
             help="Switch the Y-axis to a logarithmic scale so lower-percentage languages/families are clearly visible alongside dominant ones."
         )
         raw_counts = a_obj.get_counts_by_grouping()
-        grp_counts, other_details = Analysis.collapse_small_categories_with_details(raw_counts, min_pct=0.5)
+        collapse_min_pct = Analysis.get_default_collapse_threshold(a_obj.grouping)
+        grp_counts, other_details = Analysis.collapse_small_categories_with_details(raw_counts, min_pct=collapse_min_pct)
         grp_df = pd.DataFrame([
             {
                 axis_label: k,
@@ -262,13 +263,17 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
             for k, v in grp_counts.items()
         ])
         dynamic_colors = {k: Analysis.get_category_color(k) for k in grp_counts.keys()}
+        bar_title = (
+            f"{axis_label} Percentages (%) — Minor Categories (< {collapse_min_pct:.2g}%) Collapsed into 'Other'"
+            if other_details else f"{axis_label} Percentages (%)"
+        )
         fig_bar = px.bar(
             grp_df,
             x=axis_label,
             y='Percentage',
             color=axis_label,
             color_discrete_map=dynamic_colors,
-            title=f"{axis_label} Percentages (%) — Categories < 0.5% Collapsed into 'Other'",
+            title=bar_title,
             text_auto='.1f',
             hover_data={'Details': True},
             log_y=log_y_scale
@@ -281,7 +286,7 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
         )
         st.plotly_chart(fig_bar, use_container_width=True, key=f"subfam_bar_{t_title}")
         if other_details:
-            st.caption(f"**Collapsed into 'Other' (< 0.5% each):** {other_details}")
+            st.caption(f"**Collapsed into 'Other' (< {collapse_min_pct:.2g}% each):** {other_details}")
 
         st.markdown("---")
 
@@ -310,11 +315,24 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
         parent_ids = set(tr.parents)
         custom_texts = []
         custom_hovers = []
-        for node_id, label in zip(tr.ids, tr.labels):
+        custom_colors = []
+        for node_id, label, parent_id in zip(tr.ids, tr.labels, tr.parents):
             if node_id in parent_ids:
                 custom_texts.append(f"<b>{label}</b>")
                 custom_hovers.append(f"<b>{label}</b>")
+                if label.startswith("Subfamily: "):
+                    sub_name = label.replace("Subfamily: ", "")
+                    custom_colors.append(Analysis.get_category_color(sub_name))
+                elif label.startswith("Family: "):
+                    top_name = label.replace("Family: ", "")
+                    custom_colors.append(Analysis.get_category_color(top_name))
+                else:
+                    custom_colors.append("#9ca3af")
             else:
+                parent_sub = None
+                if parent_id and "Subfamily: " in parent_id:
+                    parent_sub = parent_id.split("Subfamily: ")[-1].split("/")[0]
+                custom_colors.append(Analysis.get_treemap_language_color(label, subfamily=parent_sub))
                 wc_info = word_clouds.get(label, {})
                 cloud_html = wc_info.get('cloud_html', '')
                 pct = wc_info.get('pct', 0.0)
@@ -336,7 +354,7 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
             textinfo="text",
             textposition="middle center",
             tiling=dict(pad=8),
-            marker=dict(pad=dict(t=28, l=16, r=16, b=16), cornerradius=6),
+            marker=dict(colors=custom_colors, pad=dict(t=28, l=16, r=16, b=16), cornerradius=6),
             hovertext=custom_hovers,
             hovertemplate="%{hovertext}<extra></extra>"
         )
@@ -396,7 +414,7 @@ def run():
                 selected_book_ids.append(book['id'])
 
     st.markdown(
-        '<div class="and-or-divider"><span>--- AND / OR ---</span></div>',
+        '<div class="and-or-divider"><span>and / or</span></div>',
         unsafe_allow_html=True
     )
 
@@ -629,7 +647,7 @@ def run():
                     )
 
                     a = Analysis(seg_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
-                    counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=0.5)
+                    counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=Analysis.get_default_collapse_threshold(selected_grouping))
                     segment_details[title][seg_title] = {
                         'title': seg_title,
                         'text': seg_text,
@@ -685,7 +703,7 @@ def run():
                 )
 
                 a = Analysis(t_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
-                counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=0.5)
+                counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=Analysis.get_default_collapse_threshold(selected_grouping))
                 undivided_details.append({
                     'title': t_title,
                     'analysis': a,
