@@ -39,10 +39,33 @@ class TextLoader:
     ]
 
     @classmethod
+    def get_texts_dir(cls):
+        """
+        Resolves the directory containing preloaded texts/ebooks.
+        Checks MACROETYM_TEXTS_DIR first, then ./texts, then /var/lib/macroetym/texts.
+        """
+        env_dir = os.environ.get("MACROETYM_TEXTS_DIR")
+        if env_dir:
+            return env_dir
+        if os.path.isdir("texts"):
+            return "texts"
+        if os.path.isdir("/var/lib/macroetym/texts"):
+            return "/var/lib/macroetym/texts"
+        return "texts"
+
+    @classmethod
+    def resolve_repo_dir(cls, repo_dir):
+        if os.path.isabs(repo_dir) or os.path.exists(repo_dir):
+            return repo_dir
+        rel_sub = repo_dir[len("texts/"):] if repo_dir.startswith("texts/") else repo_dir
+        return os.path.join(cls.get_texts_dir(), rel_sub)
+
+    @classmethod
     def get_books_metadata(cls):
         res = []
         for b in cls.BOOKS:
-            cov_path = os.path.join(b['repo_dir'], 'src', 'epub', 'images', 'cover.svg')
+            resolved_dir = cls.resolve_repo_dir(b['repo_dir'])
+            cov_path = os.path.join(resolved_dir, 'src', 'epub', 'images', 'cover.svg')
             data_uri = None
             if os.path.exists(cov_path):
                 with open(cov_path, 'rb') as f:
@@ -52,7 +75,8 @@ class TextLoader:
                 'id': b['id'],
                 'title': b['title'],
                 'author': b['author'],
-                'repo_dir': b['repo_dir'],
+                'repo_dir': resolved_dir,
+                'available': os.path.isdir(os.path.join(resolved_dir, 'src', 'epub', 'text')),
                 'cover_data_uri': data_uri
             })
         return res
@@ -173,7 +197,7 @@ class TextLoader:
         q = query.strip().lower()
         for b in cls.BOOKS:
             if b['id'].lower() == q or b['title'].lower() == q or os.path.basename(b['repo_dir']).lower() == q:
-                return b
+                return {**b, 'repo_dir': cls.resolve_repo_dir(b['repo_dir'])}
         return None
 
     @classmethod

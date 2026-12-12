@@ -1,6 +1,7 @@
 import streamlit as st
-from macroetym.main import Analysis
+from macroetym.main import Analysis, get_db_path
 from macroetym.text_loader import TextLoader
+from macroetym.web_cache import get_db_fingerprint, load_or_compute_item, make_item_cache_key
 import os
 import pandas as pd
 import plotly.express as px
@@ -236,12 +237,46 @@ def render_uncommon_families_section(t_title, uncommon_map):
             est_height = min(400, max(130, 85 + (len(items) // 5) * 45))
             components.html(doc_html, height=est_height, scrolling=True)
 
-def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_export, extremes, uncommon_map):
+@st.cache_data(max_entries=128, show_spinner=False)
+def _cached_web_analysis(
+    cache_key: str,
+    _item: dict,
+    lang: str,
+    depth: str,
+    grouping: str,
+    exclude_stopwords: bool,
+    truncate_mode: str,
+    division_mode: str,
+    db_path_str: str,
+):
+    payload, _ = load_or_compute_item(
+        item=_item,
+        lang=lang,
+        depth=depth,
+        grouping=grouping,
+        exclude_stopwords=exclude_stopwords,
+        truncate_mode=truncate_mode,
+        division_mode=division_mode,
+        db_path=Path(db_path_str),
+    )
+    return payload
+
+
+def render_detailed_breakdown(item_detail):
+    t_title = item_detail['title']
+    grouping = item_detail.get('grouping', 'subfamily')
+    html_clean = item_detail['html_clean']
+    html_badges = item_detail['html_badges']
+    html_export = item_detail.get('html_export', html_clean)
+    extremes = item_detail['extremes']
+    uncommon_map = item_detail['uncommon']
+
     st.subheader(f"Detailed Analysis: {t_title}")
-    family_stats = a_obj.get_family_stats()
+    fs_records = item_detail.get('family_stats_records', [])
+    family_stats = pd.DataFrame(fs_records) if fs_records else pd.DataFrame()
 
     if not family_stats.empty:
-        axis_label = GROUPING_AXIS_LABELS.get(a_obj.grouping, "Category")
+        axis_label = GROUPING_AXIS_LABELS.get(grouping, "Category")
 
         # --- Full-Width Section 1: Language / Family Percentages ---
         st.markdown(f"#### 📊 {axis_label} Percentages ({t_title})")
@@ -251,8 +286,8 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
             key=f"log_y_bar_{t_title}",
             help="Switch the Y-axis to a logarithmic scale so lower-percentage languages/families are clearly visible alongside dominant ones."
         )
-        raw_counts = a_obj.get_counts_by_grouping()
-        collapse_min_pct = Analysis.get_default_collapse_threshold(a_obj.grouping)
+        raw_counts = item_detail.get('raw_counts', {})
+        collapse_min_pct = Analysis.get_default_collapse_threshold(grouping)
         grp_counts, other_details = Analysis.collapse_small_categories_with_details(raw_counts, min_pct=collapse_min_pct)
         grp_df = pd.DataFrame([
             {
@@ -296,12 +331,14 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
             "Each box displays the most frequent words traced to that language, scaled by frequency and centered inside the tile. "
             "Click any language or branch to zoom in, or click the top bar to zoom back out."
         )
-        word_clouds = a_obj.get_language_word_clouds(max_words=32)
+        word_clouds = item_detail.get('word_clouds', {})
+        origin_lang_names = item_detail.get('origin_lang_names', {})
         tree_df = family_stats.copy()
         tree_df['Top Family'] = tree_df['top_family'].fillna('Unclassified').apply(lambda x: f"Family: {x}")
         tree_df['Macro Subfamily'] = tree_df['subfamily'].fillna('Unclassified').apply(lambda x: f"Subfamily: {x}")
-        tree_df['Origin Language'] = tree_df['ultimate_lang'].fillna('Unclassified').apply(a_obj._get_language_name)
-        tree_df['Count'] = 1
+        tree_df['Origin Language'] = tree_df['ultimate_lang'].fillna('Unclassified').apply(lambda x: origin_lang_names.get(x, x))
+        if 'Count' not in tree_df.columns:
+            tree_df['Count'] = 1
 
         fig_tree = px.treemap(
             tree_df,
@@ -373,6 +410,11 @@ def render_detailed_breakdown(t_title, a_obj, html_clean, html_badges, html_expo
     # 3. Uncommon Language Families & Unclassified Words THIRD
     render_uncommon_families_section(t_title, uncommon_map)
 
+@st.cache_data(ttl=300)
+def load_books_metadata():
+    return TextLoader.get_books_metadata()
+
+
 def run():
     st.set_page_config(
         page_title="Macro-Etymological Analyzer",
@@ -386,7 +428,7 @@ def run():
     # --- STEP 1: SELECT TEXT(S) ---
     render_step_header(1, "Select Text(s)")
     
-    books_meta = TextLoader.get_books_metadata()
+    books_meta = load_books_metadata()
     selected_book_ids = []
 
     st.markdown(
@@ -570,6 +612,9 @@ def run():
         for b_meta in books_meta:
             if b_meta['id'] in selected_book_ids:
                 chapters = TextLoader.load_chapters_from_repo(b_meta['repo_dir'])
+                if not chapters:
+                    st.warning(f"Preloaded text files for '{b_meta['title']}' were not found on the server ({b_meta['repo_dir']}).")
+                    continue
                 item = TextLoader.prepare_text_item(
                     title=b_meta['title'],
                     chapters=chapters,
@@ -607,130 +652,120 @@ def run():
             st.warning("Please select at least one text from the Standard Ebooks Library or upload a custom .txt file.")
             return
 
-        db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+        db_path = get_db_path()
         if not db_path.exists():
             st.error("Etymological database not found.")
-            st.info(f"Please run `macroetym init` from your terminal to create the database at {db_path}")
+            st.info(f"Please run `macroetym init` (or configure `MACROETYM_DB_PATH`) so the database is available at {db_path}")
             return
 
-        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        db_fp = get_db_fingerprint(db_path)
+        db_path_str = str(db_path)
         progress_bar = st.progress(0, text="Initializing etymological analysis...")
 
         def update_progress(current, total, text):
             progress_bar.progress(min(100, max(0, current)) / 100.0, text=text)
 
-        has_divided = any(item.get('divided') for item in target_items)
+        try:
+            has_divided = any(item.get('divided') for item in target_items)
 
-        if has_divided:
-            all_segment_rows = []
-            segment_details = {}
-            overall_text_details = {}
-            total_segments = sum(len(item['segments']) for item in target_items if item.get('divided'))
-            processed_segments = 0
+            if has_divided:
+                all_segment_rows = []
+                segment_details = {}
+                overall_text_details = {}
+                divided_items = [item for item in target_items if item.get('divided')]
 
-            for item in target_items:
-                if not item.get('divided'):
-                    continue
-                title = item['title']
-                segments = item['segments']
-                segment_details[title] = {}
-
-                for seg in segments:
-                    processed_segments += 1
-                    seg_title = seg['title']
-                    seg_text = seg['text']
-
+                for idx, item in enumerate(divided_items, start=1):
+                    title = item['title']
                     update_progress(
-                        int(processed_segments * 100 / max(1, total_segments)),
+                        int(idx * 100 / max(1, len(divided_items))),
                         100,
-                        f"Analyzing {title} - {seg_title} ({processed_segments}/{total_segments})..."
+                        f"Loading / analyzing {title} ({idx}/{len(divided_items)})..."
                     )
+                    cache_key = make_item_cache_key(
+                        item=item,
+                        lang=selected_lang,
+                        depth=selected_depth,
+                        grouping=selected_grouping,
+                        exclude_stopwords=exclude_stopwords,
+                        truncate_mode=truncate_mode,
+                        division_mode=division_mode,
+                        db_fingerprint=db_fp,
+                    )
+                    payload = _cached_web_analysis(
+                        cache_key=cache_key,
+                        _item=item,
+                        lang=selected_lang,
+                        depth=selected_depth,
+                        grouping=selected_grouping,
+                        exclude_stopwords=exclude_stopwords,
+                        truncate_mode=truncate_mode,
+                        division_mode=division_mode,
+                        db_path_str=db_path_str,
+                    )
+                    all_segment_rows.extend(payload['segment_rows'])
+                    segment_details[title] = payload['segment_details']
+                    overall_text_details[title] = payload['overall_details']
 
-                    a = Analysis(seg_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
-                    counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=Analysis.get_default_collapse_threshold(selected_grouping))
-                    segment_details[title][seg_title] = {
-                        'title': seg_title,
-                        'text': seg_text,
-                        'html_clean': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=True, show_toolbar=False),
-                        'html_badges': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=False, show_toolbar=False),
-                        'html_export': a.render_annotated_html(title=f"{title} — {seg_title}", default_clean_view=True, show_toolbar=True),
-                        'counts': counts,
-                        'word_count': seg.get('word_count', len(seg_text.split())),
-                        'uncommon': a.get_uncommon_and_unclassified_words(),
-                        'extremes': a.get_latinate_passage_extremes(),
-                    }
+                st.session_state['macroetym_results'] = {
+                    'mode': 'divided',
+                    'grouping': selected_grouping,
+                    'exclude_stopwords': exclude_stopwords,
+                    'all_segment_rows': all_segment_rows,
+                    'segment_details': segment_details,
+                    'overall_text_details': overall_text_details,
+                }
+            else:
+                overall_counts_list = []
+                undivided_details = []
 
-                    for grp_cat, pct in counts.items():
-                        all_segment_rows.append({
-                            'Text': title,
-                            'Segment': seg_title,
+                for idx, item in enumerate(target_items):
+                    t_title = item['title']
+                    update_progress(
+                        int((idx + 1) * 100 / len(target_items)),
+                        100,
+                        f"Loading / analyzing {t_title} ({idx+1}/{len(target_items)})..."
+                    )
+                    cache_key = make_item_cache_key(
+                        item=item,
+                        lang=selected_lang,
+                        depth=selected_depth,
+                        grouping=selected_grouping,
+                        exclude_stopwords=exclude_stopwords,
+                        truncate_mode=truncate_mode,
+                        division_mode=division_mode,
+                        db_fingerprint=db_fp,
+                    )
+                    payload = _cached_web_analysis(
+                        cache_key=cache_key,
+                        _item=item,
+                        lang=selected_lang,
+                        depth=selected_depth,
+                        grouping=selected_grouping,
+                        exclude_stopwords=exclude_stopwords,
+                        truncate_mode=truncate_mode,
+                        division_mode=division_mode,
+                        db_path_str=db_path_str,
+                    )
+                    undivided_details.append(payload)
+
+                    for grp_cat, pct in payload['counts'].items():
+                        overall_counts_list.append({
+                            'Text': t_title,
                             'Category': grp_cat,
-                            'Percentage': pct,
-                            'Word Count': seg.get('word_count', len(seg_text.split()))
+                            'Percentage': pct
                         })
 
-                full_a = Analysis(item['text'], lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
-                overall_text_details[title] = {
-                    'analysis': full_a,
-                    'html_clean': full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=False),
-                    'html_badges': full_a.render_annotated_html(title=title, default_clean_view=False, show_toolbar=False),
-                    'html_export': full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=True),
-                    'extremes': full_a.get_latinate_passage_extremes(),
-                    'uncommon': full_a.get_uncommon_and_unclassified_words(),
+                st.session_state['macroetym_results'] = {
+                    'mode': 'undivided',
+                    'grouping': selected_grouping,
+                    'exclude_stopwords': exclude_stopwords,
+                    'overall_counts_list': overall_counts_list,
+                    'undivided_details': undivided_details,
                 }
-
+        except ValueError as e:
+            st.error(f"Text could not be analyzed (it may exceed the maximum supported length): {e}")
+        finally:
             progress_bar.empty()
-            st.session_state['macroetym_results'] = {
-                'mode': 'divided',
-                'grouping': selected_grouping,
-                'exclude_stopwords': exclude_stopwords,
-                'all_segment_rows': all_segment_rows,
-                'segment_details': segment_details,
-                'overall_text_details': overall_text_details,
-            }
-        else:
-            overall_counts_list = []
-            undivided_details = []
-
-            for idx, item in enumerate(target_items):
-                t_title = item['title']
-                t_text = item['text']
-
-                update_progress(
-                    int((idx + 1) * 100 / len(target_items)),
-                    100,
-                    f"Analyzing {t_title} ({idx+1}/{len(target_items)})..."
-                )
-
-                a = Analysis(t_text, lang=selected_lang, conn=conn, depth=selected_depth, grouping=selected_grouping, exclude_stopwords=exclude_stopwords, show_progress=False)
-                counts = a.get_counts_by_grouping(selected_grouping, collapse_threshold=Analysis.get_default_collapse_threshold(selected_grouping))
-                undivided_details.append({
-                    'title': t_title,
-                    'analysis': a,
-                    'html_clean': a.render_annotated_html(title=t_title, default_clean_view=True, show_toolbar=False),
-                    'html_badges': a.render_annotated_html(title=t_title, default_clean_view=False, show_toolbar=False),
-                    'html_export': a.render_annotated_html(title=t_title, default_clean_view=True, show_toolbar=True),
-                    'extremes': a.get_latinate_passage_extremes(),
-                    'uncommon': a.get_uncommon_and_unclassified_words(),
-                })
-
-                for grp_cat, pct in counts.items():
-                    overall_counts_list.append({
-                        'Text': t_title,
-                        'Category': grp_cat,
-                        'Percentage': pct
-                    })
-
-            progress_bar.empty()
-            st.session_state['macroetym_results'] = {
-                'mode': 'undivided',
-                'grouping': selected_grouping,
-                'exclude_stopwords': exclude_stopwords,
-                'overall_counts_list': overall_counts_list,
-                'undivided_details': undivided_details,
-            }
-
-        conn.close()
 
     # --- RENDER SAVED RESULTS FROM SESSION STATE ---
     results = st.session_state.get('macroetym_results')
@@ -850,15 +885,7 @@ def run():
             st.plotly_chart(fig_comp, use_container_width=True, key="shared_comp_chart")
 
         for item_detail in undivided_details:
-            render_detailed_breakdown(
-                t_title=item_detail['title'],
-                a_obj=item_detail['analysis'],
-                html_clean=item_detail['html_clean'],
-                html_badges=item_detail['html_badges'],
-                html_export=item_detail.get('html_export', item_detail['html_clean']),
-                extremes=item_detail['extremes'],
-                uncommon_map=item_detail['uncommon']
-            )
+            render_detailed_breakdown(item_detail)
 
 if __name__ == "__main__":
     run()

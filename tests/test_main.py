@@ -184,3 +184,57 @@ def test_medieval_horizon_normalization_and_treemap_colors():
     c_la = Analysis.get_treemap_language_color("Latin", "Latinate")
     assert c_oe != c_on
     assert c_of != c_la
+
+
+def test_web_cache_roundtrip_and_hit(tmp_path, monkeypatch):
+    from macroetym.main import get_db_path
+    from macroetym.text_loader import TextLoader
+    from macroetym.web_cache import load_or_compute_item
+
+    db_path = get_db_path()
+    monkeypatch.setenv("MACROETYM_PRECOMPUTED_CACHE_DIR", str(tmp_path / "precomputed"))
+    monkeypatch.setenv("MACROETYM_CACHE_DIR", str(tmp_path / "runtime"))
+
+    item = TextLoader.prepare_text_item(
+        title="Cache Test",
+        raw_text=(
+            "The old brown dog ran fast down the cold dark street at dusk. "
+            "He saw three men stand by the warm fire near the wooden bridge and heard them speak softly.\n\n"
+            "The magnificent sovereign contemplated the extraordinary constitutional republic with profound philosophical reflection. "
+            "Numerous diplomatic representatives assembled to deliberate concerning international commercial regulations and judicial authority."
+        ),
+        truncate_mode="Truncate to first 2000 words",
+        division_mode="Don't divide",
+    )
+
+    payload1, hit1 = load_or_compute_item(
+        item=item,
+        lang="auto",
+        depth="medieval",
+        grouping="subfamily",
+        exclude_stopwords=False,
+        truncate_mode="Truncate to first 2000 words",
+        division_mode="Don't divide",
+        db_path=db_path,
+    )
+    assert hit1 is False
+    assert payload1["divided"] is False
+    assert payload1["title"] == "Cache Test"
+    assert "Germanic" in payload1["raw_counts"]
+    assert "Latinate" in payload1["raw_counts"]
+    assert len(payload1["family_stats_records"]) > 0
+
+    # Second call with explicit 'eng' (matching auto-detected 'eng') should be an instant disk cache hit
+    payload2, hit2 = load_or_compute_item(
+        item=item,
+        lang="eng",
+        depth="medieval",
+        grouping="subfamily",
+        exclude_stopwords=False,
+        truncate_mode="Truncate to first 2000 words",
+        division_mode="Don't divide",
+        db_path=db_path,
+    )
+    assert hit2 is True
+    assert payload2 == payload1
+

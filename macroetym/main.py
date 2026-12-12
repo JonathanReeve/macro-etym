@@ -22,8 +22,31 @@ import os
 import gzip
 from pathlib import Path
 from rich.progress import Progress
+import threading
 import time
-from . import data_download
+
+# --- Path & Cache Helpers ---
+
+_SPACY_MODEL_CACHE = {}
+_SPACY_MODEL_LOCK = threading.Lock()
+_METADATA_CACHE = {}
+_METADATA_LOCK = threading.Lock()
+
+
+def get_data_dir() -> Path:
+    """Returns the macroetym data directory, honoring MACROETYM_DATA_DIR."""
+    env_dir = os.environ.get("MACROETYM_DATA_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return Path.home() / ".local" / "share" / "macroetym"
+
+
+def get_db_path() -> Path:
+    """Returns the etymology SQLite database path, honoring MACROETYM_DB_PATH / MACROETYM_DATA_DIR."""
+    env_db = os.environ.get("MACROETYM_DB_PATH")
+    if env_db:
+        return Path(env_db)
+    return get_data_dir() / "etymology.sqlite"
 
 # --- SpaCy Model Management & Custom Components ---
 
@@ -101,31 +124,52 @@ def detect_language(text: str) -> str:
 
 def load_spacy_model(lang: str):
     """
-    Loads a SpaCy model, downloading it via pip if not found.
+    Loads and caches a SpaCy model process-wide so concurrent web sessions and
+    multi-chapter analyses reuse a single in-memory pipeline per language.
     Disables heavy parser and ner components for fast tokenization and lemmatization.
     """
-    if lang not in SPACY_MODEL_MAP:
-        logging.error(f"No SpaCy model defined for language code: {lang}")
-        nlp = spacy.blank(lang)
+    cached = _SPACY_MODEL_CACHE.get(lang)
+    if cached is not None:
+        return cached
+
+    with _SPACY_MODEL_LOCK:
+        cached = _SPACY_MODEL_CACHE.get(lang)
+        if cached is not None:
+            return cached
+
+        if lang not in SPACY_MODEL_MAP:
+            logging.warning(f"No SpaCy model defined for language code: {lang}; falling back to blank pipeline.")
+            nlp = spacy.blank(lang)
+            nlp.max_length = 2000000
+            if "etymology_lookup" not in nlp.pipe_names:
+                nlp.add_pipe("etymology_lookup", last=True)
+            _SPACY_MODEL_CACHE[lang] = nlp
+            return nlp
+
+        model_name = SPACY_MODEL_MAP[lang]
+        allow_download = os.environ.get("MACROETYM_AUTO_DOWNLOAD_SPACY", "1").lower() not in ("0", "false", "no")
+
+        try:
+            nlp = spacy.load(model_name, disable=["parser", "ner"])
+        except (OSError, ValueError):
+            if allow_download:
+                logging.warning(f"SpaCy model '{model_name}' not found or invalid. Downloading...")
+                spacy_download(model_name)
+                nlp = spacy.load(model_name, disable=["parser", "ner"])
+            else:
+                logging.warning(
+                    f"SpaCy model '{model_name}' not installed and MACROETYM_AUTO_DOWNLOAD_SPACY is disabled; "
+                    f"falling back to blank tokenizer for '{lang}'."
+                )
+                nlp = spacy.blank(lang[:2] if len(lang) == 3 else lang)
+
+        nlp.max_length = 2000000
+
         if "etymology_lookup" not in nlp.pipe_names:
             nlp.add_pipe("etymology_lookup", last=True)
+
+        _SPACY_MODEL_CACHE[lang] = nlp
         return nlp
-
-    model_name = SPACY_MODEL_MAP[lang]
-    
-    try:
-        nlp = spacy.load(model_name, disable=["parser", "ner"])
-    except (OSError, ValueError):
-        logging.warning(f"SpaCy model '{model_name}' not found or invalid. Downloading...")
-        spacy_download(model_name)
-        nlp = spacy.load(model_name, disable=["parser", "ner"])
-
-    nlp.max_length = 2000000
-
-    if "etymology_lookup" not in nlp.pipe_names:
-        nlp.add_pipe("etymology_lookup", last=True)
-        
-    return nlp
 
 # --- End SpaCy Model Management & Custom Components ---
 
@@ -640,7 +684,31 @@ class Analysis():
         self._load_pycountry_cache()
         self._analyze()
 
+    def _get_db_cache_key(self):
+        try:
+            self.c.execute("PRAGMA database_list")
+            for row in self.c.fetchall():
+                if row[1] == "main" and row[2]:
+                    db_file = row[2]
+                    try:
+                        st_info = os.stat(db_file)
+                        return (db_file, st_info.st_mtime_ns, st_info.st_size)
+                    except OSError:
+                        return (db_file, None, None)
+        except sqlite3.Error:
+            pass
+        return None
+
     def _load_glottolog_cache(self):
+        cache_key = self._get_db_cache_key()
+        if cache_key is not None:
+            cached = _METADATA_CACHE.get(("glottolog", cache_key))
+            if cached is not None:
+                self.glottolog_cache, self.iso_to_glottocodes_list = cached
+                return
+
+        glottolog_cache = {}
+        iso_to_glottocodes_list = {}
         try:
             self.c.execute("SELECT id, name, family, iso639p3code, family_path, first_year, last_year FROM glottolog")
             rows = self.c.fetchall()
@@ -659,7 +727,7 @@ class Analysis():
             first_year = row[5] if has_years else None
             last_year = row[6] if has_years else None
 
-            self.glottolog_cache[glottocode_id] = {
+            glottolog_cache[glottocode_id] = {
                 "name": name,
                 "family_id": family_id,
                 "iso639p3code": iso639p3code,
@@ -669,9 +737,15 @@ class Analysis():
             }
 
             if iso639p3code:
-                if iso639p3code not in self.iso_to_glottocodes_list:
-                    self.iso_to_glottocodes_list[iso639p3code] = []
-                self.iso_to_glottocodes_list[iso639p3code].append(glottocode_id)
+                if iso639p3code not in iso_to_glottocodes_list:
+                    iso_to_glottocodes_list[iso639p3code] = []
+                iso_to_glottocodes_list[iso639p3code].append(glottocode_id)
+
+        self.glottolog_cache = glottolog_cache
+        self.iso_to_glottocodes_list = iso_to_glottocodes_list
+        if cache_key is not None:
+            with _METADATA_LOCK:
+                _METADATA_CACHE[("glottolog", cache_key)] = (glottolog_cache, iso_to_glottocodes_list)
 
     def get_language_years(self, lang_code):
         """
@@ -719,12 +793,25 @@ class Analysis():
         return ""
 
     def _load_pycountry_cache(self):
+        cache_key = self._get_db_cache_key()
+        if cache_key is not None:
+            cached = _METADATA_CACHE.get(("pycountry", cache_key))
+            if cached is not None:
+                self.pycountry_cache = cached
+                return
+
+        pycountry_cache = {}
         self.c.execute("SELECT alpha_2, alpha_3, name FROM pycountry_languages")
         for row in self.c.fetchall():
             if row[0]:
-                self.pycountry_cache[row[0]] = {"alpha_3": row[1], "name": row[2]}
+                pycountry_cache[row[0]] = {"alpha_3": row[1], "name": row[2]}
             if row[1]:
-                self.pycountry_cache[row[1]] = {"alpha_2": row[0], "name": row[2]}
+                pycountry_cache[row[1]] = {"alpha_2": row[0], "name": row[2]}
+
+        self.pycountry_cache = pycountry_cache
+        if cache_key is not None:
+            with _METADATA_LOCK:
+                _METADATA_CACHE[("pycountry", cache_key)] = pycountry_cache
 
     def _get_language_name(self, iso_code):
         if not iso_code:
@@ -2226,7 +2313,7 @@ def analyze(filenames, allstats, granularity, lang, showfamilies, truncate, divi
     t_mode = truncate_map.get(truncate, "Don't truncate")
     d_mode = divide_map.get(divide, "Don't divide")
 
-    db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+    db_path = get_db_path()
     if not db_path.exists():
         print(f"Database not found at {db_path}.")
         print("Please run `macroetym init` to create the database.")
@@ -2403,7 +2490,23 @@ def init(limit):
     Initialize the etymological database from Kaikki data.
     This will download a large file (several GB).
     """
+    from . import data_download
     data_download.init_db(limit=limit)
+
+@cli.command()
+@click.option('--output-dir', default=None, type=click.Path(), help='Directory to write precomputed .json.gz cache files (default: $MACROETYM_PRECOMPUTED_CACHE_DIR or ~/.local/share/macroetym/cache).')
+@click.option('--full', is_flag=True, help='Precompute all depths × groupings × stopword combinations for the first 2000 words, plus first-chapter and windowed views.')
+def precompute(output_dir, full):
+    """
+    Precompute web UI analysis caches for all example texts so they load instantaneously.
+    """
+    from .web_cache import precompute_example_caches
+    summary = precompute_example_caches(output_dir=output_dir, full=full)
+    print(
+        f"Precomputation complete: {summary['computed']} built, {summary['hits']} already cached "
+        f"({summary['total']} total) in {summary['output_dir']}."
+    )
+
 
 @cli.command()
 @click.argument('filename', required=False)
@@ -2412,9 +2515,10 @@ def web(filename):
     Launch the web interface.
     """
     print("Launching web interface...")
+    web_ui_path = str(Path(__file__).resolve().parent / "web_ui.py")
     with open('web_out.log', 'wb') as out_log, open('web_err.log', 'wb') as err_log:
         try:
-            command = ["streamlit", "run", "macroetym/web_ui.py"]
+            command = ["streamlit", "run", web_ui_path]
             if filename:
                 command.extend(["--", filename])
             subprocess.run(command, stdout=out_log, stderr=err_log)

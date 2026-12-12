@@ -15,12 +15,26 @@ import newick
 from pycldf import Wordlist
 from pycountry import languages
 
+def _get_data_dir() -> Path:
+    env_dir = os.environ.get("MACROETYM_DATA_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return Path.home() / ".local" / "share" / "macroetym"
+
+
+def _get_db_path() -> Path:
+    env_db = os.environ.get("MACROETYM_DB_PATH")
+    if env_db:
+        return Path(env_db)
+    return _get_data_dir() / "etymology.sqlite"
+
+
 def download_kaikki_data():
     """
     Downloads the Kaikki data file to the application's data directory.
     """
     url = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
-    data_dir = Path.home() / ".local" / "share" / "macroetym"
+    data_dir = _get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
     local_filename = data_dir / "raw-wiktextract-data.jsonl.gz"
 
@@ -51,7 +65,7 @@ def download_glottolog_cldf():
     Downloads and extracts the Glottolog-CLDF data.
     """
     url = "https://github.com/glottolog/glottolog-cldf/archive/refs/tags/v5.2.1.tar.gz"
-    path = Path.home() / ".local" / "share" / "macroetym"
+    path = _get_data_dir()
     path.mkdir(parents=True, exist_ok=True)
     local_filename = path / "glottolog-cldf.tar.gz"
     extracted_dir = path / "glottolog-cldf-5.2.1"
@@ -111,7 +125,7 @@ def populate_glottolog_table(conn, data):
     print("Populating glottolog table...")
 
     # 1. Read and parse the Newick trees from classification.nex
-    glottolog_path = Path.home() / ".local" / "share" / "macroetym" / "glottolog-cldf-5.2.1"
+    glottolog_path = _get_data_dir() / "glottolog-cldf-5.2.1"
     newick_file = glottolog_path / "cldf" / "classification.nex"
     
     parent_map = {}
@@ -200,7 +214,7 @@ def create_etymology_database(input_file, limit=None):
     """
     Creates the SQLite database from the Kaikki data file.
     """
-    db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+    db_path = _get_db_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     
     if db_path.exists():
@@ -318,7 +332,8 @@ def init_db(limit=None):
     """
     Initializes the etymology and glottolog databases.
     """
-    db_path = Path.home() / ".local" / "share" / "macroetym" / "etymology.sqlite"
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     if db_path.exists():
         overwrite = input(f"Database already exists at {db_path}. Overwrite? [y/N] ")
         if overwrite.lower() != 'y':
