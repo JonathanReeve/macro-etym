@@ -98,7 +98,6 @@ in
         STREAMLIT_SERVER_ADDRESS = cfg.bind;
         STREAMLIT_SERVER_PORT = toString cfg.port;
         STREAMLIT_SERVER_MAX_UPLOAD_SIZE = toString cfg.maxUploadSizeMb;
-        STREAMLIT_SERVER_ENABLE_CORS = "false";
         STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION = "true";
         STREAMLIT_BROWSER_GATHER_USAGE_STATS = "false";
         PYTHONUNBUFFERED = "1";

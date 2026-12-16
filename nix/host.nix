@@ -5,6 +5,7 @@
 {
   config,
   lib,
+  modulesPath,
   pkgs,
   macroetymPkg,
   ...
@@ -15,11 +16,14 @@ let
 in
 {
   imports = [
+    (modulesPath + "/profiles/qemu-guest.nix")
     ./module.nix
     ./disko.nix
   ];
 
   networking.hostName = "macro-etym";
+  networking.useDHCP = lib.mkDefault true;
+  services.qemuGuest.enable = true;
   time.timeZone = "America/New_York";
   i18n.defaultLocale = "en_US.UTF-8";
 
@@ -33,6 +37,13 @@ in
     enable = true;
     memoryPercent = 25;
   };
+
+  swapDevices = [
+    {
+      device = "/var/lib/swapfile";
+      size = 2048;
+    }
+  ];
 
   environment.systemPackages = with pkgs; [
     macroetymPkg

@@ -2516,15 +2516,16 @@ def web(filename):
     """
     print("Launching web interface...")
     web_ui_path = str(Path(__file__).resolve().parent / "web_ui.py")
-    with open('web_out.log', 'wb') as out_log, open('web_err.log', 'wb') as err_log:
-        try:
-            command = ["streamlit", "run", web_ui_path]
-            if filename:
-                command.extend(["--", filename])
-            subprocess.run(command, stdout=out_log, stderr=err_log)
-        except FileNotFoundError:
-            print("Error: `streamlit` command not found.")
-            print("Please make sure Streamlit is installed and in your PATH.")
+    try:
+        command = ["streamlit", "run", web_ui_path]
+        if filename:
+            command.extend(["--", filename])
+        subprocess.run(command)
+    except KeyboardInterrupt:
+        pass
+    except FileNotFoundError:
+        print("Error: `streamlit` command not found.")
+        print("Please make sure Streamlit is installed and in your PATH.")
 
 
 if __name__ == '__main__':
