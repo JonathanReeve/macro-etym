@@ -191,6 +191,10 @@ in
       "nix-command"
       "flakes"
     ];
+    trusted-users = [
+      "root"
+      "@wheel"
+    ];
     auto-optimise-store = true;
   };
 

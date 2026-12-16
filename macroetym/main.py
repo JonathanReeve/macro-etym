@@ -2508,6 +2508,36 @@ def precompute(output_dir, full):
     )
 
 
+@cli.command('corpus-batch')
+@click.option('--snapshot-dir', required=True, type=click.Path(exists=True), help='Path to Corpus-DB v2 snapshot directory (containing meta.sqlite).')
+@click.option('--annotations-dir', required=True, type=click.Path(exists=True), help='Path to SpaCy Parquet annotations directory (containing annotations.sqlite and blobs/).')
+@click.option('--output-dir', required=True, type=click.Path(), help='Directory to write Parquet outputs (works_etymology_summary, work_derivation_chains, work_language_counts, corpus_etymology_lexicon).')
+@click.option('--run-id', default=None, help='Specific SpaCy annotation run_id from annotations.sqlite (default: latest).')
+@click.option('--include-paratext', is_flag=True, help='Include frontmatter/backmatter tokens in addition to bodymatter.')
+@click.option('--limit', default=None, type=int, help='Limit number of manifestations to analyze.')
+@click.option('--lang', default='eng', help='Target language ISO 639-3 code (default: eng).')
+def corpus_batch(snapshot_dir, annotations_dir, output_dir, run_id, include_paratext, limit, lang):
+    """
+    Run full-granularity etymological analysis over pre-annotated Corpus-DB SpaCy Parquet tokens.
+    """
+    from .corpus_batch import run_corpus_batch
+    manifest = run_corpus_batch(
+        snapshot_dir=Path(snapshot_dir),
+        annotations_dir=Path(annotations_dir),
+        output_dir=Path(output_dir),
+        run_id=run_id,
+        bodymatter_only=not include_paratext,
+        limit=limit,
+        lang=lang,
+    )
+    print(
+        f"Corpus batch complete: {manifest['works_analyzed']} works, "
+        f"{manifest['total_word_tokens']:,} word tokens, "
+        f"{manifest['chain_rows']:,} work-chain rows, "
+        f"{manifest['unique_word_pos_types']:,} unique (word, pos) types -> {output_dir}"
+    )
+
+
 @cli.command()
 @click.argument('filename', required=False)
 def web(filename):
