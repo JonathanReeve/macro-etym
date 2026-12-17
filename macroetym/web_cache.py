@@ -20,7 +20,7 @@ from pathlib import Path
 from .main import Analysis, detect_language, get_data_dir, get_db_path
 from .text_loader import TextLoader
 
-CACHE_SCHEMA_VERSION = 1
+CACHE_SCHEMA_VERSION = 2
 
 _DB_FP_CACHE = {}
 _DB_FP_LOCK = threading.Lock()
@@ -219,13 +219,7 @@ def compute_item_payload(
             word_count = seg.get("word_count", len(seg_text.split()))
             segment_details[seg_title] = {
                 "title": seg_title,
-                "html_clean": a.render_annotated_html(
-                    title=f"{title} — {seg_title}", default_clean_view=True, show_toolbar=False
-                ),
-                "html_badges": a.render_annotated_html(
-                    title=f"{title} — {seg_title}", default_clean_view=False, show_toolbar=False
-                ),
-                "html_export": a.render_annotated_html(
+                "html_doc": a.render_annotated_html(
                     title=f"{title} — {seg_title}", default_clean_view=True, show_toolbar=True
                 ),
                 "counts": counts,
@@ -257,9 +251,7 @@ def compute_item_payload(
             show_progress=False,
         )
         overall_details = {
-            "html_clean": full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=False),
-            "html_badges": full_a.render_annotated_html(title=title, default_clean_view=False, show_toolbar=False),
-            "html_export": full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=True),
+            "html_doc": full_a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=True),
             "extremes": _serialize_extremes(full_a.get_latinate_passage_extremes()),
             "uncommon": full_a.get_uncommon_and_unclassified_words(),
         }
@@ -316,9 +308,7 @@ def compute_item_payload(
         "raw_counts": raw_counts,
         "counts": counts,
         "word_clouds": word_clouds,
-        "html_clean": a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=False),
-        "html_badges": a.render_annotated_html(title=title, default_clean_view=False, show_toolbar=False),
-        "html_export": a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=True),
+        "html_doc": a.render_annotated_html(title=title, default_clean_view=True, show_toolbar=True),
         "extremes": _serialize_extremes(a.get_latinate_passage_extremes()),
         "uncommon": a.get_uncommon_and_unclassified_words(),
     }

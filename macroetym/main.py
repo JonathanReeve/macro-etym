@@ -1878,9 +1878,12 @@ class Analysis():
             token.is_alpha or (len(token.text) > 1 and token.text.rstrip('.').isalpha()) or any('\u4e00' <= c <= '\u9fff' or '\u3040' <= c <= '\u30ff' for c in token.text)
         )
 
-    def render_token_card_html(self, token, extra_label=None):
+    def render_token_card_html(self, token, extra_label=None, catalog=None):
         """
         Renders a single SpaCy token (or word entry) as an interactive HTML <details> card.
+        When `catalog` (dict mapping entry_key -> (eid, entry_dict)) is supplied, the
+        heavy <div class="etym-body"> is deduplicated into a single JSON table and
+        lazily hydrated in JS on click, cutting HTML size by ~10-15x.
         """
         import html as html_lib
         text = token.text
@@ -1911,16 +1914,59 @@ class Analysis():
                         dedup_names.append(name)
             readable_chain = " → ".join(dedup_names)
 
+            badge_text = f"{primary_label}" if not extra_label else f"{primary_label} ({extra_label})"
+            yrs_str = self.format_language_years(ultimate_lang)
+            origin_with_years = f"{origin_lang_name} ({yrs_str})" if yrs_str else origin_lang_name
+            tooltip = f"{primary_label} — {origin_with_years} [{readable_chain}]"
+
+            if catalog is not None:
+                cat_key = (
+                    token.lemma_,
+                    token.pos_,
+                    subfamily,
+                    top_fam,
+                    origin_with_years,
+                    ultimate_lang,
+                    readable_chain,
+                    etym_text or "",
+                    bg_color,
+                )
+                entry = catalog.get(cat_key)
+                if entry is None:
+                    eid = len(catalog)
+                    catalog[cat_key] = (
+                        eid,
+                        {
+                            "l": token.lemma_,
+                            "p": token.pos_,
+                            "sf": subfamily,
+                            "tf": top_fam,
+                            "oy": origin_with_years,
+                            "ul": ultimate_lang,
+                            "ch": readable_chain,
+                            "et": etym_text or f"Origin: {origin_lang_name} ({subfamily})",
+                            "c": bg_color,
+                        },
+                    )
+                else:
+                    eid = entry[0]
+                return (
+                    f'<details class="etym-details" style="--etym-color:{bg_color};border-color:{bg_color};" '
+                    f'data-eid="{eid}" data-w="{html_lib.escape(text, quote=True)}" '
+                    f'data-subfamily="{html_lib.escape(subfamily)}" data-top-family="{html_lib.escape(top_fam)}" '
+                    f'data-origin-lang="{html_lib.escape(origin_lang_name)}" data-chain="{html_lib.escape(chain_raw)}">'
+                    f'<summary class="etym-summary" title="{html_lib.escape(tooltip)}">'
+                    f'<span class="etym-word"><strong>{html_lib.escape(text)}</strong></span>'
+                    f'<span class="etym-badge" style="background-color:{bg_color};">{html_lib.escape(badge_text)}</span>'
+                    f'</summary></details>'
+                )
+
             if etym_text:
                 clean_etym = html_lib.escape(etym_text).replace('\n', '<br>')
                 etym_explanation_html = f"<div><em>{clean_etym}</em></div>"
             else:
                 etym_explanation_html = f"<div><em>Origin: {origin_lang_name} ({subfamily})</em></div>"
 
-            badge_text = f"{primary_label}" if not extra_label else f"{primary_label} ({extra_label})"
-            yrs_str = self.format_language_years(ultimate_lang)
-            origin_with_years = f"{origin_lang_name} ({yrs_str})" if yrs_str else origin_lang_name
-            tooltip = f"{primary_label} — {origin_with_years} [{readable_chain}]"
             return (
                 f'<details class="etym-details" style="--etym-color: {bg_color}; border-color: {bg_color};" '
                 f'data-subfamily="{html_lib.escape(subfamily)}" data-top-family="{html_lib.escape(top_fam)}" '
@@ -1940,6 +1986,23 @@ class Analysis():
             bg_color = self.FAMILY_COLORS.get("Unclassified", "#9ca3af")
             badge_text = "Unclassified" if not extra_label else f"Unclassified ({extra_label})"
             tooltip = "Unclassified (no etymological chain found in database)"
+            if catalog is not None:
+                cat_key = ("__unclassified__", token.lemma_, token.pos_, bg_color)
+                entry = catalog.get(cat_key)
+                if entry is None:
+                    eid = len(catalog)
+                    catalog[cat_key] = (eid, {"u": 1, "l": token.lemma_, "p": token.pos_, "c": bg_color})
+                else:
+                    eid = entry[0]
+                return (
+                    f'<details class="etym-details" style="--etym-color:{bg_color};border-color:{bg_color};" '
+                    f'data-eid="{eid}" data-w="{html_lib.escape(text, quote=True)}" '
+                    f'data-subfamily="Unclassified" data-top-family="Unclassified" data-origin-lang="Unclassified">'
+                    f'<summary class="etym-summary" title="{html_lib.escape(tooltip)}">'
+                    f'<span class="etym-word"><strong>{html_lib.escape(text)}</strong></span>'
+                    f'<span class="etym-badge" style="background-color:{bg_color};">{html_lib.escape(badge_text)}</span>'
+                    f'</summary></details>'
+                )
             return (
                 f'<details class="etym-details" style="--etym-color: {bg_color}; border-color: {bg_color};" '
                 f'data-subfamily="Unclassified" data-top-family="Unclassified" data-origin-lang="Unclassified">'
@@ -1954,7 +2017,24 @@ class Analysis():
             return f'<span>{html_lib.escape(text)}</span>'
 
     @classmethod
-    def wrap_annotated_html_document(cls, body_html, title="Annotated Text", default_clean_view=True, show_toolbar=True, show_legend=None, legend_items_list=None):
+    def set_html_view_mode(cls, html_doc, verbose=False, show_toolbar=False):
+        """
+        Fast zero-recompute view-mode switch on a single cached annotated HTML document.
+        """
+        if not html_doc:
+            return html_doc
+        out = html_doc
+        if verbose:
+            out = out.replace('<body class="clean-reading-view">', '<body class="">', 1)
+            out = out.replace('id="verboseViewToggle" ', 'id="verboseViewToggle" checked ', 1)
+        else:
+            out = out.replace('<body class="">', '<body class="clean-reading-view">', 1)
+        if not show_toolbar:
+            out = out.replace('class="etym-switch-label"', 'class="etym-switch-label" style="display:none;"', 1)
+        return out
+
+    @classmethod
+    def wrap_annotated_html_document(cls, body_html, title="Annotated Text", default_clean_view=True, show_toolbar=True, show_legend=None, legend_items_list=None, catalog_list=None):
         import html as html_lib
         if show_legend is None:
             show_legend = True
@@ -1988,6 +2068,44 @@ class Analysis():
 <div class="etym-toolbar">{toggle_html}
   {legend_html}
 </div>"""
+
+        hydration_script = ""
+        if catalog_list is not None:
+            catalog_json = json.dumps(catalog_list, separators=(",", ":")).replace("</", "<\\/")
+            hydration_script = f"""
+<script id="etym-catalog" type="application/json">{catalog_json}</script>
+<script>
+(function(){{
+  var cat = JSON.parse(document.getElementById('etym-catalog').textContent);
+  function esc(s){{ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }}
+  document.addEventListener('toggle', function(e){{
+    var el = e.target;
+    if (!el || !el.open || !el.classList || !el.classList.contains('etym-details')) return;
+    if (el.dataset.hydrated) return;
+    var eid = el.dataset.eid;
+    if (eid === undefined) return;
+    var d = cat[Number(eid)];
+    if (!d) return;
+    var w = el.dataset.w || '';
+    var div = document.createElement('div');
+    div.className = 'etym-body';
+    div.style.borderLeft = '4px solid ' + (d.c || '#9ca3af');
+    if (d.u) {{
+      div.innerHTML = '<div><strong>Word:</strong> ' + esc(w) + ' (Lemma: <code>' + esc(d.l) + '</code>, POS: <code>' + esc(d.p) + '</code>)</div>'
+        + '<div><strong>Status:</strong> Unclassified (no etymological chain found in database)</div>';
+    }} else {{
+      div.innerHTML = '<div><strong>Word:</strong> ' + esc(w) + ' (Lemma: <code>' + esc(d.l) + '</code>, POS: <code>' + esc(d.p) + '</code>)</div>'
+        + '<div><strong>Macro Subfamily:</strong> ' + esc(d.sf) + ' &nbsp;|&nbsp; <strong>Top Family:</strong> ' + esc(d.tf) + '</div>'
+        + '<div><strong>Origin Language:</strong> ' + esc(d.oy) + ' (<code>' + esc(d.ul) + '</code>)</div>'
+        + '<div><strong>Derivation Chain:</strong> ' + esc(d.ch) + '</div>'
+        + '<div style="margin-top:6px;border-top:1px solid #dee2e6;padding-top:6px;"><strong>Full Lineage &amp; Explanation:</strong><br><div><em>'
+        + esc(d.et).replace(/\\n/g, '<br>') + '</em></div></div>';
+    }}
+    el.appendChild(div);
+    el.dataset.hydrated = '1';
+  }}, true);
+}})();
+</script>"""
 
         return f"""<!DOCTYPE html>
 <html>
@@ -2023,18 +2141,21 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
 <body class="{body_class}">
 {toolbar_html}
 <div>{body_html}</div>
+{hydration_script}
 </body>
 </html>"""
 
     def render_annotated_html(self, tokens=None, title="Annotated Text", default_clean_view=True, show_toolbar=True, show_legend=True):
         """
-        Renders the full document (or a slice of tokens) as a standalone HTML string with expandable etymology cards.
+        Renders the full document (or a slice of tokens) as a compact standalone HTML string
+        with deduplicated etymology metadata and lazy click-to-expand cards.
         """
         target_tokens = tokens if tokens is not None else self.doc
         html_parts = []
         cat_counts = Counter()
         color_for_cat = {}
         has_unclassified = False
+        catalog = {}
 
         for token in target_tokens:
             if token.is_space:
@@ -2058,7 +2179,7 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
             elif self.is_word_token(token):
                 has_unclassified = True
 
-            html_parts.append(self.render_token_card_html(token))
+            html_parts.append(self.render_token_card_html(token, catalog=catalog))
             if token.whitespace_:
                 if '\n' in token.whitespace_:
                     html_parts.append('<br><br>')
@@ -2069,13 +2190,18 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
         if has_unclassified:
             legend_items_list.append(("Unclassified", self.FAMILY_COLORS.get("Unclassified", "#9ca3af")))
 
+        catalog_list = [None] * len(catalog)
+        for eid, entry_dict in catalog.values():
+            catalog_list[eid] = entry_dict
+
         return self.wrap_annotated_html_document(
             "".join(html_parts),
             title=title,
             default_clean_view=default_clean_view,
             show_toolbar=show_toolbar,
             show_legend=show_legend,
-            legend_items_list=legend_items_list if legend_items_list else None
+            legend_items_list=legend_items_list if legend_items_list else None,
+            catalog_list=catalog_list,
         )
 
     def get_latinate_passage_extremes(self, min_words=25):
@@ -2159,8 +2285,6 @@ body.clean-reading-view .etym-details:not([open]):hover .etym-word strong {{ bor
                 'tokens': p_toks,
                 'text': "".join(t.text_with_ws for t in p_toks).strip(),
                 'html': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True, show_toolbar=True),
-                'html_clean': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=True, show_toolbar=False),
-                'html_badges': self.render_annotated_html(tokens=p_toks, title=f"Passage {idx+1}", default_clean_view=False, show_toolbar=False),
                 'word_count': len(word_toks),
                 'classified_count': len(classified_toks),
                 'latinate_count': latinate_cnt,

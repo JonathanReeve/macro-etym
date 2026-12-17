@@ -61,16 +61,42 @@ class TextLoader:
         return os.path.join(cls.get_texts_dir(), rel_sub)
 
     @classmethod
+    def _load_cover_thumbnail_data_uri(cls, resolved_dir, max_size=(260, 390), quality=78):
+        """
+        Returns a lightweight (~12-18 KB) JPEG thumbnail data URI for the book cover
+        instead of inlining multi-megabyte raw cover.svg files over Streamlit's WebSocket.
+        """
+        jpg_path = os.path.join(resolved_dir, 'images', 'cover.jpg')
+        svg_path = os.path.join(resolved_dir, 'src', 'epub', 'images', 'cover.svg')
+
+        if os.path.exists(jpg_path):
+            try:
+                import io
+                from PIL import Image
+                with Image.open(jpg_path) as im:
+                    im = im.convert('RGB')
+                    im.thumbnail(max_size, Image.Resampling.LANCZOS)
+                    buf = io.BytesIO()
+                    im.save(buf, format='JPEG', quality=quality, optimize=True)
+                    b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+                    return f'data:image/jpeg;base64,{b64}'
+            except Exception:
+                with open(jpg_path, 'rb') as f:
+                    b64 = base64.b64encode(f.read()).decode('ascii')
+                    return f'data:image/jpeg;base64,{b64}'
+
+        if os.path.exists(svg_path):
+            with open(svg_path, 'rb') as f:
+                b64 = base64.b64encode(f.read()).decode('ascii')
+                return f'data:image/svg+xml;base64,{b64}'
+        return None
+
+    @classmethod
     def get_books_metadata(cls):
         res = []
         for b in cls.BOOKS:
             resolved_dir = cls.resolve_repo_dir(b['repo_dir'])
-            cov_path = os.path.join(resolved_dir, 'src', 'epub', 'images', 'cover.svg')
-            data_uri = None
-            if os.path.exists(cov_path):
-                with open(cov_path, 'rb') as f:
-                    b64 = base64.b64encode(f.read()).decode('utf-8')
-                    data_uri = f'data:image/svg+xml;base64,{b64}'
+            data_uri = cls._load_cover_thumbnail_data_uri(resolved_dir)
             res.append({
                 'id': b['id'],
                 'title': b['title'],

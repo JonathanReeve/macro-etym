@@ -158,7 +158,7 @@ def render_step_header(number, title):
         </div>
     """, unsafe_allow_html=True)
 
-def render_annotated_text_section(t_title, html_clean, html_badges, html_export, key_suffix=""):
+def render_annotated_text_section(t_title, html_doc, key_suffix=""):
     st.markdown(f"#### 📖 Interactive Annotated Text ({t_title})")
     col_toggle, col_dl = st.columns([3, 1])
     with col_toggle:
@@ -168,11 +168,11 @@ def render_annotated_text_section(t_title, html_clean, html_badges, html_export,
             key=f"verbose_toggle_main_{t_title}_{key_suffix}",
             help="Off by default (Clean Reading View: words are color-coded inline by language/family; hover to see family/dates, click to expand full etymology). Turn on to show explicit language/family boxes and badges next to every word."
         )
-    chosen_html = html_badges if verbose_view else html_clean
+    chosen_html = Analysis.set_html_view_mode(html_doc, verbose=verbose_view, show_toolbar=False)
     with col_dl:
         st.download_button(
             label="⬇️ Download Annotated HTML",
-            data=html_export,
+            data=html_doc,
             file_name=f"{t_title.lower().replace(' ', '_')}_annotated.html",
             mime="text/html",
             key=f"dl_html_{t_title}_{key_suffix}",
@@ -193,8 +193,8 @@ def render_passage_extremes_section(t_title, extremes, key_suffix=""):
     most = extremes['most_latinate']
     least = extremes['least_latinate']
 
-    most_html = most.get('html_badges', most['html']) if verbose_passages else most.get('html_clean', most['html'])
-    least_html = least.get('html_badges', least['html']) if verbose_passages else least.get('html_clean', least['html'])
+    most_html = Analysis.set_html_view_mode(most['html'], verbose=verbose_passages, show_toolbar=False)
+    least_html = Analysis.set_html_view_mode(least['html'], verbose=verbose_passages, show_toolbar=False)
 
     st.markdown(
         f"**🔥 Most Latinate Passage** — **{most['latinate_pct']:.1f}% Latinate** "
@@ -265,9 +265,7 @@ def _cached_web_analysis(
 def render_detailed_breakdown(item_detail):
     t_title = item_detail['title']
     grouping = item_detail.get('grouping', 'subfamily')
-    html_clean = item_detail['html_clean']
-    html_badges = item_detail['html_badges']
-    html_export = item_detail.get('html_export', html_clean)
+    html_doc = item_detail.get('html_doc') or item_detail.get('html_export') or item_detail.get('html_clean', '')
     extremes = item_detail['extremes']
     uncommon_map = item_detail['uncommon']
 
@@ -319,7 +317,7 @@ def render_detailed_breakdown(item_detail):
             height=440,
             margin=dict(t=50, l=25, r=25, b=25)
         )
-        st.plotly_chart(fig_bar, use_container_width=True, key=f"subfam_bar_{t_title}")
+        st.plotly_chart(fig_bar, width="stretch", key=f"subfam_bar_{t_title}")
         if other_details:
             st.caption(f"**Collapsed into 'Other' (< {collapse_min_pct:.2g}% each):** {other_details}")
 
@@ -396,11 +394,11 @@ def render_detailed_breakdown(item_detail):
             hovertemplate="%{hovertext}<extra></extra>"
         )
         fig_tree.update_layout(height=620, margin=dict(t=50, l=20, r=20, b=20))
-        st.plotly_chart(fig_tree, use_container_width=True, key=f"treemap_{t_title}")
+        st.plotly_chart(fig_tree, width="stretch", key=f"treemap_{t_title}")
 
     st.markdown("---")
     # 1. Interactive Annotated Text FIRST
-    render_annotated_text_section(t_title, html_clean, html_badges, html_export, key_suffix="undiv")
+    render_annotated_text_section(t_title, html_doc, key_suffix="undiv")
 
     st.markdown("---")
     # 2. Most & Least Latinate Passages SECOND
@@ -410,9 +408,14 @@ def render_detailed_breakdown(item_detail):
     # 3. Uncommon Language Families & Unclassified Words THIRD
     render_uncommon_families_section(t_title, uncommon_map)
 
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_books_metadata():
     return TextLoader.get_books_metadata()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_book_chapters_cached(repo_dir: str):
+    return TextLoader.load_chapters_from_repo(repo_dir)
 
 
 def run():
@@ -603,7 +606,7 @@ def run():
 
     # --- STEP 5: ANALYZE BUTTON & EXECUTION ---
     st.markdown("---")
-    analyze_button = st.button("🚀 Analyze Text(s)", type="primary", use_container_width=True)
+    analyze_button = st.button("🚀 Analyze Text(s)", type="primary", width="stretch")
 
     if analyze_button:
         target_items = []
@@ -611,7 +614,7 @@ def run():
         # 1. Standard Ebooks selected
         for b_meta in books_meta:
             if b_meta['id'] in selected_book_ids:
-                chapters = TextLoader.load_chapters_from_repo(b_meta['repo_dir'])
+                chapters = load_book_chapters_cached(b_meta['repo_dir'])
                 if not chapters:
                     st.warning(f"Preloaded text files for '{b_meta['title']}' were not found on the server ({b_meta['repo_dir']}).")
                     continue
@@ -810,7 +813,7 @@ def run():
 
                 event = st.plotly_chart(
                     fig_stacked,
-                    use_container_width=True,
+                    width="stretch",
                     on_select="rerun",
                     selection_mode=("points",),
                     key=f"plotly_div_{t_name}"
@@ -838,11 +841,10 @@ def run():
                 # 1. Interactive Annotated Text FIRST (for selected segment)
                 if selected_seg_name and selected_seg_name in seg_map:
                     s_info = seg_map[selected_seg_name]
+                    seg_html = s_info.get('html_doc') or s_info.get('html_export') or s_info.get('html_clean', '')
                     render_annotated_text_section(
                         f"{t_name} — {selected_seg_name} ({s_info['word_count']} words)",
-                        s_info['html_clean'],
-                        s_info['html_badges'],
-                        html_export=s_info.get('html_export', s_info['html_clean']),
+                        seg_html,
                         key_suffix=f"seg_{t_name}"
                     )
 
@@ -882,7 +884,7 @@ def run():
                 xaxis=dict(title=axis_label),
                 margin=dict(t=50, l=25, r=25, b=25)
             )
-            st.plotly_chart(fig_comp, use_container_width=True, key="shared_comp_chart")
+            st.plotly_chart(fig_comp, width="stretch", key="shared_comp_chart")
 
         for item_detail in undivided_details:
             render_detailed_breakdown(item_detail)
