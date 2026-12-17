@@ -1,8 +1,38 @@
 # Deploying Macro-Etymological Analyzer on Vultr (NixOS)
 
-This repository includes a reproducible NixOS deployment stack under [`nix/`](nix/) modeled for a Vultr (or Hetzner) VPS using [`nixos-anywhere`](https://github.com/nix-community/nixos-anywhere), [`disko`](https://github.com/nix-community/disko), and [`deploy-rs`](https://github.com/serokell/deploy-rs).
+This repository includes a reusable NixOS module ([`nix/module.nix`](nix/module.nix)) and standalone VPS configuration ([`nix/host.nix`](nix/host.nix), [`nix/disko.nix`](nix/disko.nix), [`nix/vm-test.nix`](nix/vm-test.nix)) with all 8 SpaCy medium models (`en`, `de`, `fr`, `es`, `pt`, `it`, `nl`, `ja`) bundled directly into the Nix package and zero secrets or SSH keys stored in git.
 
-No secrets or SSH keys are stored in git. All 8 SpaCy medium models (`en`, `de`, `fr`, `es`, `pt`, `it`, `nl`, `ja`) are bundled directly into the Nix package so the server never downloads Python packages at runtime.
+## Current Production Setup (Co-Hosted with `corpus-db.org`)
+
+`https://macro-etym.org` (and `www.macro-etym.org` → redirect) is currently co-hosted on the same Vultr NixOS VPS as `corpus-db.org` (`155.138.224.250`) via `~/Programaroj/corpus-db/flake.nix` and `nix/host.nix`:
+
+- **DNS (Vultr DNS, `ns1.vultr.com` / `ns2.vultr.com`):** `A` → `155.138.224.250`, `CNAME www` → `macro-etym.org`.
+- **Service:** `macroetym.service` runs on `127.0.0.1:8501` (`MemoryMax=1536M`; bump to `2500M` after upgrading VPS to 4 GB RAM), reverse-proxied by Caddy with auto-TLS and CrowdSec.
+- **Data (`/var/lib/macroetym/`):** `etymology.sqlite` (2.1 GB), `texts/` (52 MB), and 50 precomputed v2 `.json.gz` example caches (`cache/`, ~10.6 MB).
+
+### Deploying Updates to the Co-Hosted VPS
+
+```bash
+# 1. Commit changes in ~/Programaroj/macro-etym (rebuild precomputed caches if UI/HTML changed)
+cd ~/Programaroj/macro-etym
+rm -rf ~/.local/share/macroetym/cache && .venv/bin/macroetym precompute
+
+# 2. Update the flake input in ~/Programaroj/corpus-db and deploy via deploy-rs
+cd ~/Programaroj/corpus-db
+nix flake update macro-etym
+nix run github:serokell/deploy-rs -- .#corpus-db --skip-checks
+
+# 3. Sync updated precomputed caches (if rebuilt)
+rsync -avh --delete ~/.local/share/macroetym/cache/ jon@corpus-db.org:/var/lib/macroetym/cache/
+```
+
+> **Note for GitHub Actions CI:** Once `macro-etym`'s `next` branch is pushed to GitHub, switch `macro-etym.url` in `corpus-db/flake.nix` from `git+file:///home/jon/Programaroj/macro-etym` to `github:JonathanReeve/macro-etym/next` and run `nix flake update macro-etym`.
+
+---
+
+## Standalone VPS Deployment (Optional)
+
+If you ever move `macro-etym` onto its own dedicated Vultr/Hetzner VPS, follow the standalone instructions below:
 
 ## Recommended VPS Specs
 

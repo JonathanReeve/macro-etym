@@ -118,6 +118,14 @@ This upgrade will make the tool dramatically more accurate and capable of handli
   - [x] Make the `"Other"` threshold in the Language/Family Percentages chart more permissive (especially when grouping by Language Family, so families like Hellenic, Celtic, Semitic, and Indigenous American are not collapsed into `"Other"`).
   - [x] Change `"--- AND / OR ---"` to `"and / or"` without hyphens.
   - [x] Color individual languages in the Phylogenetic Hierarchy treemap with distinct shades within their parent language family's color palette while preserving the canonical family colors for the major categories.
+- [x] **Production Web Deployment (`https://macro-etym.org`), Precomputed Caching & Web Performance Optimization**:
+  - [x] Add NixOS deployment stack (`nix/module.nix`, `nix/host.nix`, `nix/disko.nix`, `nix/vm-test.nix`) and Nix package bundling all 8 SpaCy `_md` models (`en`, `de`, `fr`, `es`, `pt`, `it`, `nl`, `ja`) with zero secrets or keys in git.
+  - [x] Co-host `macro-etym.org` alongside `corpus-db.org` on the Vultr NixOS VPS (`155.138.224.250`) via Caddy auto-TLS (HTTP/3, `X-Frame-Options: SAMEORIGIN`), CrowdSec IPS, and `deploy-rs`.
+  - [x] Harden multi-user runtime performance: thread-safe process-wide SpaCy and Glottolog/pycountry caches, configurable `MACROETYM_*` paths, `.streamlit/config.toml` upload limits (`10 MB`), and removing SpaCy `Doc`/SQLite handles from `session_state`.
+  - [x] Add 2-layer persistent & precomputable `.json.gz` web analysis cache (`macroetym/web_cache.py`, `macroetym precompute`) keyed by content hash + content-based DB fingerprint.
+  - [x] Optimize web payload sizes for fast page loads: resize book covers to ~30 KB JPEG thumbnails (`5.2 MB → 158 KB` per rerun), deduplicate repeated token `<div class="etym-body">` blocks into a single JSON catalog with lazy JS `<details>` hydration, store a single canonical `html_doc` in cache v2 (`63 MB → 10.6 MB` for 50 presets), and cache chapter loading with `@st.cache_data`.
+- [x] **Corpus-DB Integration (`macroetym corpus-batch`)**:
+  - [x] Add `macroetym/corpus_batch.py` and `macroetym corpus-batch` CLI command to analyze pre-annotated Corpus-DB v2 SpaCy Parquet tokens (skipping SpaCy re-parsing) across all 4 depths and preserving full raw derivation chains per work (`works_etymology_summary.parquet`, `work_derivation_chains.parquet`, `work_language_counts.parquet`, `corpus_etymology_lexicon.parquet`). See `plans/corpus-db-integration-and-deployment.md`.
 
 
 # Building and Running
