@@ -2640,7 +2640,8 @@ def precompute(output_dir, full):
 @click.option('--include-paratext', is_flag=True, help='Include frontmatter/backmatter tokens in addition to bodymatter.')
 @click.option('--limit', default=None, type=int, help='Limit number of manifestations to analyze.')
 @click.option('--lang', default='eng', help='Target language ISO 639-3 code (default: eng).')
-def corpus_batch(snapshot_dir, annotations_dir, output_dir, run_id, include_paratext, limit, lang):
+@click.option('--workers', default=None, type=int, help='Parallel Parquet-reading worker processes (default: min(6, cpus/2)).')
+def corpus_batch(snapshot_dir, annotations_dir, output_dir, run_id, include_paratext, limit, lang, workers):
     """
     Run full-granularity etymological analysis over pre-annotated Corpus-DB SpaCy Parquet tokens.
     """
@@ -2653,12 +2654,53 @@ def corpus_batch(snapshot_dir, annotations_dir, output_dir, run_id, include_para
         bodymatter_only=not include_paratext,
         limit=limit,
         lang=lang,
+        workers=workers,
     )
     print(
         f"Corpus batch complete: {manifest['works_analyzed']} works, "
         f"{manifest['total_word_tokens']:,} word tokens, "
         f"{manifest['chain_rows']:,} work-chain rows, "
         f"{manifest['unique_word_pos_types']:,} unique (word, pos) types -> {output_dir}"
+    )
+
+
+@cli.command('htrc-batch')
+@click.option('--noveltm-dir', required=True, type=click.Path(exists=True), help='Path to cloned tedunderwood/noveltmmeta repository.')
+@click.option('--output-dir', required=True, type=click.Path(), help='Directory to write checkpointed SQLite and Parquet outputs.')
+@click.option('--subset', default='all', type=click.Choice(['curated', 'gap', 'balanced', 'all']), help='Worklist subset: curated (~5k gold), gap (1700-1860), balanced (Tier 1+2 + capped 1861-2009), or all (~110k).')
+@click.option('--min-year', default=1700, type=int, help='Minimum publication year (default: 1700).')
+@click.option('--max-year', default=2010, type=int, help='Maximum publication year (default: 2010).')
+@click.option('--max-nonficprob', default=0.5, type=float, help='Maximum NovelTM nonficprob threshold for titlemeta works (default: 0.5).')
+@click.option('--max-per-decade', default=None, type=int, help='Optional cap on works per decade (for balanced/all).')
+@click.option('--batch-size', default=400, type=int, help='Number of volumes per rsync/processing batch (default: 400).')
+@click.option('--limit', default=None, type=int, help='Optional limit on total volumes to process.')
+@click.option('--workers', default=None, type=int, help='Parallel .json.bz2 parsing workers (default: min(8, cpus)).')
+@click.option('--keep-ef', is_flag=True, help='Keep downloaded .json.bz2 files on disk instead of deleting each processed batch.')
+@click.option('--all-depths-langs', is_flag=True, help='Store per-work language counts for all 4 depths instead of medieval only.')
+def htrc_batch(noveltm_dir, output_dir, subset, min_year, max_year, max_nonficprob, max_per_decade, batch_size, limit, workers, keep_ef, all_depths_langs):
+    """
+    Stream HTRC Extracted Features 2.0 English fiction (1700-2009) via NovelTM metadata
+    and compute macro-etymological statistics across history.
+    """
+    from .htrc_batch import run_htrc_batch
+    manifest = run_htrc_batch(
+        noveltm_dir=Path(noveltm_dir),
+        output_dir=Path(output_dir),
+        subset=subset,
+        min_year=min_year,
+        max_year=max_year,
+        max_nonficprob=max_nonficprob,
+        max_per_decade=max_per_decade,
+        batch_size=batch_size,
+        limit=limit,
+        workers=workers,
+        keep_ef=keep_ef,
+        store_all_depths_langs=all_depths_langs,
+    )
+    print(
+        f"HTRC batch complete: {manifest['works_analyzed']:,} works analyzed "
+        f"({manifest['skipped_volumes']:,} skipped), "
+        f"{manifest['total_word_tokens']:,} word tokens -> {output_dir}"
     )
 
 

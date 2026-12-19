@@ -16,3 +16,4 @@ raw-wiktextract-data.jsonl
 requirements.txt
 web_err.log
 web_out.log
+htrc-data/
