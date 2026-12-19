@@ -1589,6 +1589,51 @@ def generate_report(
   }}
   .data-table th {{ background: var(--surface); font-weight: 700; color: #334155; }}
   .data-table tr:hover td {{ background: #f8fafc; }}
+  .commentary-box {{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+    padding: 16px 20px;
+    margin: 14px 0 24px;
+    font-size: 0.96rem;
+    color: #1e293b;
+  }}
+  .commentary-box.germanic {{ border-left-color: var(--accent2); }}
+  .commentary-box.hellenic {{ border-left-color: #9467bd; }}
+  .commentary-box p {{ margin: 0 0 12px; }}
+  .commentary-box p:last-child {{ margin-bottom: 0; }}
+  .excerpt-grid {{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+    margin: 14px 0 6px;
+  }}
+  .excerpt-card {{
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 13px 15px;
+  }}
+  .excerpt-meta {{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+  }}
+  .excerpt-meta span {{
+    font-weight: 500;
+    color: #64748b;
+  }}
+  blockquote.excerpt {{
+    margin: 0;
+    padding: 0;
+    font-style: italic;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: #334155;
+  }}
   footer {{
     padding: 32px 0 48px;
     color: var(--muted);
@@ -1723,12 +1768,78 @@ def generate_report(
 
     <h3>Most Latinate Novels (≥ 30,000 word tokens)</h3>
     {_render_extremes_table_html(df, "latinate_pct", ascending=False, n=12)}
+    <div class="commentary-box">
+      <p>
+        <strong>Spotlight on #1 — <em>The Manatitlans; or, A Record of Recent Scientific Explorations in the Andean La Plata, S.A.</em> (1877, 30.36% Latinate):</strong>
+        At first glance, the subtitle looks like a misclassified expedition report—but it really is a novel, right in the 19th-century mock-scientific hoax tradition of Poe and Swift.
+        Written by American physician <strong>Elton Romeo Smilie</strong> under the pseudonym <em>R. Elton Smile</em>, this bizarre 143,000-word lost-race utopian satire follows a Berlin scientific expedition up the Paraguay River to classify tropical “parasitical animalculæ.” There they discover <em>Heraclea</em>—a walled lost city founded millennia earlier by ancient Romans—alongside the <em>Manatitlans</em>, tiny utopian humanoids who supposedly evolved from the intestinal parasites of Hercules and communicate via “thought dictation.” Parodying pompous Victorian ethnographic and medical treatises, Smilie saturates nearly every clause with polysyllabic Romance and Direct Latin jargon (5.9% Direct Latin alone).
+      </p>
+      <p>
+        The rest of the Latinate ceiling clusters around three distinct stylistic traditions:
+        <strong>philosophical &amp; astronomical science fiction</strong> (Olaf Stapledon’s two-billion-year future history <em>Last and First Men</em> [1930, 28.94%, 6.2% Direct Latin], Milan C. Edson’s cooperative utopia <em>Solaris Farm</em> [28.65%], and Camille Flammarion’s astronomical apocalypse <em>Omega</em> [1894, 26.98%]);
+        <strong>French Decadent &amp; translated prose</strong> (J.-K. Huysmans’s <em>À rebours</em> / <em>Against Nature</em> [1884, 28.85%] and X.-B. Saintine’s <em>Picciola</em> [1836, 26.68%]); and
+        <strong>ornate comic parody</strong>—most famously Ernest Bramah’s <em>The Wallet of Kai Lung</em> (1900, 27.93%) and <em>The Mirror of Kong Ho</em> (1905, 27.29%), which achieve comedic grandeur through hyper-ceremonious, Latinate circumlocution.
+      </p>
+      <div class="excerpt-grid">
+        <div class="excerpt-card">
+          <div class="excerpt-meta">R. Elton Smile, <em>The Manatitlans</em> (1877, Ch. XVII) <span>· 30.36% Latinate</span></div>
+          <blockquote class="excerpt">“These are inevitable facts that admit of no palliative variation in deterioration in the process of hereditary transmission; this an observer of a single generation cannot fail to discover if possessed with ordinary powers for comparative discernment. With this deviation from our historical path, designed for Mr. Welson’s analytical aid in the classification of evidences pertaining to the gradation developments of instinct, we will now continue our relation by quoting from the chronicler Titview’s record of the 2d Falcon Era.”</blockquote>
+        </div>
+        <div class="excerpt-card">
+          <div class="excerpt-meta">Olaf Stapledon, <em>Last and First Men</em> (1930) <span>· 28.94% Latinate, 6.2% Direct Latin</span></div>
+          <blockquote class="excerpt">“The Patagonians passed through all the spiritual phases that earlier races had experienced, but in a distinctive manner. They had their primitive tribal religion, derived from the dark past, and based on the fear of natural forces. They had their monotheistic impersonation of Power as a vindictive Creator. Their most adored racial hero was a god-man who abolished the old religion of fear. They had their phases, also, of devout ritual and their phases of rationalism, and again their phases of empirical curiosity.”</blockquote>
+        </div>
+        <div class="excerpt-card">
+          <div class="excerpt-meta">J.-K. Huysmans, <em>À rebours</em> (1884, trans.) <span>· 28.85% Latinate</span></div>
+          <blockquote class="excerpt">“The painter, moreover, seems to have wished to affirm his desire of remaining outside the centuries, scorning to designate the origin, nation and epoch, by placing his Salomé in this extraordinary palace with its confused and imposing style, in clothing her with sumptuous and chimerical robes, in crowning her with a fantastic mitre shaped like a Phœnician tower, such as Salammbô bore, and placing in her hand the sceptre of Isis, the tall lotus, sacred flower of Egypt and India.”</blockquote>
+        </div>
+        <div class="excerpt-card">
+          <div class="excerpt-meta">Ernest Bramah, <em>The Wallet of Kai Lung</em> (1900) <span>· 27.93% Latinate</span></div>
+          <blockquote class="excerpt">“‘The facts of the case appear to have been somewhat inadequately represented,’ said the stranger, bowing obsequiously, ‘for this unornamental person was assured by the benignant Chang-ch’un that the one whose shadow he was to become was of a mild and forbearing nature.’”</blockquote>
+        </div>
+      </div>
+    </div>
 
     <h3>Most Germanic / Least Latinate Novels (≥ 30,000 word tokens)</h3>
     {_render_extremes_table_html(df, "latinate_pct", ascending=True, n=12)}
+    <div class="commentary-box germanic">
+      <p>
+        The Germanic floor (~92–95% Germanic, 5–7.5% Latinate) reveals <strong>two completely opposite stylistic strategies</strong> for stripping Latinate diction out of English fiction.
+        First is <strong>deliberate medievalist &amp; Old Norse purism</strong>: astonishingly, <strong>five of the top ten</strong> least-Latinate novels in the entire corpus are late fantasy romances by <strong>William Morris</strong> (<em>The Story of the Glittering Plain</em>, <em>Child Christopher</em>, <em>The Sundering Flood</em>, <em>The Water of the Wondrous Isles</em>, and <em>The Well at the World’s End</em>), who consciously purged Romance loanwords in favor of Old English and Old Norse archaisms (directly shaping Tolkien’s style). They sit beside Morris &amp; Magnússon’s translation of <em>The Story of Grettir the Strong</em> (6.13%), <em>Gudrun</em> (5.24%), Dasent’s <em>Njáls saga</em> (6.89%, 5.5% Old Norse), and H. Rider Haggard’s Viking pastiche <em>Eric Brighteyes</em> (6.92%).
+      </p>
+      <p>
+        Second is <strong>phonetic vernacular dialect</strong>: Henry A. Shute’s comic classic <em>Brite and Fair</em> (1920, 6.73% Latinate) hits the same statistical floor from the opposite direction—the misspelled diary of a mischievous 1860s New Hampshire schoolboy. (As a methodological caveat, heavy eye-dialect spellings like <em>pernounced</em>, <em>dainger</em>, and <em>cardinel</em> also cause rarer Latinate words to go unclassified while short Anglo-Saxon core words remain recognizable, amplifying its already colloquial Germanic score.)
+      </p>
+      <div class="excerpt-grid">
+        <div class="excerpt-card">
+          <div class="excerpt-meta">William Morris, <em>The Story of the Glittering Plain</em> (1890) <span>· 6.95% Latinate, 92.9% Germanic</span></div>
+          <blockquote class="excerpt">“‘Grandfather,’ said Hallblithe, ‘I can scarce tell thee: I move as one who hath no will to wend one way or other. Meseems I am drawn to go thither whereas we are going; therefore I deem that I shall find my beloved on the Glittering Plain: and whatever befalleth afterward, let it be as it will!’”</blockquote>
+        </div>
+        <div class="excerpt-card">
+          <div class="excerpt-meta">Henry A. Shute, <em>Brite and Fair</em> (1920) <span>· 6.73% Latinate, 91.3% Germanic</span></div>
+          <blockquote class="excerpt">“and his hels flew up and he set down in the slipery mud and slid rite into the water, that is his hine legs went in to his gnees but he grabed the boat and that stoped him. his white britches were wet and covered with green slime to his gnees and the seat of his britches was black with mud. the wimmen nearly dide laffing and Charlie sed mersy sakes what a mess.”</blockquote>
+        </div>
+      </div>
+    </div>
 
     <h3>Most Ancient-Greek / Hellenic-Rich Novels (≥ 30,000 word tokens)</h3>
     {_render_extremes_table_html(df, "hellenic_pct", ascending=False, n=12)}
+    <div class="commentary-box hellenic">
+      <p>
+        Sorting by Ancient Greek (Hellenic) roots overturns the assumption that Hellenic vocabulary belongs mainly to historical novels about classical antiquity. While classical philosophical fiction does appear—most notably <strong>Edwin A. Abbott</strong>’s <em>Silanus the Christian</em> (1906, 0.49%, engaging Socrates, Epictetus, and Stoic philosophy)—the top of the Hellenic table is dominated by <strong>early 20th-century science, technology, aviation, photography, and psychical research</strong>.
+        At #1 sits <strong>Hamlin Garland’s <em>The Shadow World</em> (1908, 0.77%)</strong>, a fictionalized psychical-research narrative dense with Greek-derived scientific and paranormal vocabulary (<em>psychic</em>, <em>phenomenon</em>, <em>astronomer</em>, <em>telepathy</em>, <em>hypothesis</em>—even name-checking #9 Most Latinate novelist Camille Flammarion). Right behind it are space-age sci-fi (<em>Rip Foster Rides the Gray Planet</em>, 0.69%: <em>planet, asteroid, orbit</em>) and turn-of-the-century boys’ technical adventure series (<em>The Motor Boys Overland</em>, 0.62%; <em>The Boy Aviators</em>, 0.56%), where repeated Greek-rooted mechanical nouns like <em>auto</em> (from Greek <em>autós</em>), <em>aeroplane</em>, <em>mechanic</em>, and <em>telegraph</em> drive the Hellenic count.
+      </p>
+      <div class="excerpt-grid">
+        <div class="excerpt-card">
+          <div class="excerpt-meta">Hamlin Garland, <em>The Shadow World</em> (1908) <span>· 0.77% Hellenic (#1)</span></div>
+          <blockquote class="excerpt">“They suggested Sir William Crookes, who was at this time in the early prime of his life and a renowned chemist—just the man for the work. This suggestion was acted upon by Crookes a little later, and his report on this ‘psychic force’ had a good deal to do with the formation of the now famous Society for Psychical Research. Some ten years later Flammarion, the renowned French astronomer, began his studies of these unknown forces…”</blockquote>
+        </div>
+        <div class="excerpt-card">
+          <div class="excerpt-meta">John Henry Goldfrap, <em>The Boy Aviators in Record Flight</em> <span>· 0.56% Hellenic (#4)</span></div>
+          <blockquote class="excerpt">“Dumb with alarm the boys sat helplessly in the onrushing auto. Frank gripped the wheel and desperately cast about for some way to get out of the difficulty. Suddenly he almost gave a shout.… As the auto reached the point at which the road widened, the boy swung the speeding machine over and whizzed by the wagon so closely that wisps of hay clung to the auto’s side.”</blockquote>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 
