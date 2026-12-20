@@ -1,7 +1,9 @@
 import streamlit as st
 from macroetym.main import Analysis, get_db_path
 from macroetym.text_loader import TextLoader
+from macroetym.web_about import render_about_page
 from macroetym.web_cache import get_db_fingerprint, load_or_compute_item, make_item_cache_key
+from macroetym.web_examples import render_examples_page
 import os
 import pandas as pd
 import plotly.express as px
@@ -147,8 +149,64 @@ def inject_custom_css():
             color: #1e293b;
             box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         }
+        .demo-notice {
+            background: #f8fafc;
+            border-left: 4px solid #1f77b4;
+            border-radius: 0 8px 8px 0;
+            padding: 12px 16px;
+            margin: 8px 0 18px 0;
+            font-size: 0.94rem;
+            color: #334155;
+        }
+        .demo-notice a {
+            color: #1d4ed8;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .demo-notice a:hover {
+            text-decoration: underline;
+        }
+        .site-footer {
+            margin-top: 48px;
+            padding-top: 16px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 0.85rem;
+            color: #64748b;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .site-footer a {
+            color: #475569;
+            text-decoration: none;
+        }
+        .site-footer a:hover {
+            color: #1f77b4;
+            text-decoration: underline;
+        }
         </style>
     """, unsafe_allow_html=True)
+
+def render_footer():
+    st.markdown(
+        """
+        <div class="site-footer">
+            <div>
+                <strong>The Macro-Etymological Analyzer</strong> (<a href="https://macro-etym.org">macro-etym.org</a>)
+                · Built by <a href="https://jonreeve.com" target="_blank" rel="noopener">Jonathan Reeve</a>
+                · Licensed under <a href="https://github.com/JonathanReeve/macro-etym/blob/main/LICENSE.txt" target="_blank" rel="noopener">GPL-3.0</a>
+            </div>
+            <div>
+                <a href="https://github.com/JonathanReeve/macro-etym" target="_blank" rel="noopener">GitHub</a> ·
+                <a href="https://github.com/JonathanReeve/macro-etym/blob/main/CITATION.cff" target="_blank" rel="noopener">Cite</a> ·
+                <a href="https://corpus-db.org" target="_blank" rel="noopener">Corpus-DB</a> ·
+                <a href="/robots.txt" target="_blank" rel="noopener">robots.txt</a>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 def render_step_header(number, title):
     st.markdown(f"""
@@ -418,15 +476,27 @@ def load_book_chapters_cached(repo_dir: str):
     return TextLoader.load_chapters_from_repo(repo_dir)
 
 
-def run():
-    st.set_page_config(
-        page_title="Macro-Etymological Analyzer",
-        page_icon="📜",
-        layout="wide"
-    )
-    inject_custom_css()
+def render_analyzer_page():
     st.title("📜 The Macro-Etymological Analyzer")
-    st.markdown("Analyze language family lineages (Germanic, Latinate, French, Latin, Sinitic, Japonic, etc.) across texts, chapters, and windowed progressions.")
+    st.markdown(
+        "Look up every word in a text against Wiktionary and Glottolog to quantify its etymological origins "
+        "(Germanic, Latinate, Hellenic, Old Norse, Old French, Latin, Sinitic, and more) and reveal shifts in "
+        "linguistic register across chapters, passages, and works. See the **About** page for the project's history "
+        "and architecture, or **Examples** for programmatic workflows."
+    )
+    st.markdown(
+        """
+        <div class="demo-notice">
+            <strong>Demonstration interface:</strong> This web app is intended for interactive exploration and
+            demonstration on individual texts. To run macro-etymological analysis programmatically across large
+            collections of texts or full corpora, see the
+            <a href="https://github.com/JonathanReeve/macro-etym" target="_blank" rel="noopener">GitHub repository</a>
+            for the <code>macroetym</code> CLI and installation instructions, or browse our
+            <a href="/examples" target="_self">Programmatic Examples</a>.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     # --- STEP 1: SELECT TEXT(S) ---
     render_step_header(1, "Select Text(s)")
@@ -888,6 +958,38 @@ def run():
 
         for item_detail in undivided_details:
             render_detailed_breakdown(item_detail)
+
+
+def run():
+    st.set_page_config(
+        page_title="Macro-Etymological Analyzer",
+        page_icon="📜",
+        layout="wide",
+        menu_items={
+            "Get Help": "https://github.com/JonathanReeve/macro-etym",
+            "Report a bug": "https://github.com/JonathanReeve/macro-etym/issues",
+            "About": (
+                "**The Macro-Etymological Analyzer** (`macro-etym.org`) quantifies the etymological "
+                "makeup of texts using Kaikki.org Wiktionary data, Glottolog-CLDF phylogenies, and SpaCy. "
+                "Created by Jonathan Reeve · GPL-3.0."
+            ),
+        },
+    )
+    inject_custom_css()
+
+    pages = [
+        st.Page(render_analyzer_page, title="Analyzer", icon="📜", default=True),
+        st.Page(render_examples_page, title="Examples", icon="📚", url_path="examples"),
+        st.Page(render_about_page, title="About", icon="🏛️", url_path="about"),
+    ]
+    try:
+        current_page = st.navigation(pages, position="top")
+    except TypeError:
+        current_page = st.navigation(pages)
+
+    current_page.run()
+    render_footer()
+
 
 if __name__ == "__main__":
     run()

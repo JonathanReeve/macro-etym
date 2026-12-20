@@ -1,0 +1,55 @@
+cff-version: 1.2.0
+title: "The Macro-Etymological Analyzer"
+message: "If you use this software in your research or teaching, please cite it using the metadata below (and/or the 2016 book chapter listed under references)."
+type: software
+authors:
+  - family-names: Reeve
+    given-names: Jonathan
+    email: jonathan@jonreeve.com
+    website: "https://jonreeve.com"
+repository-code: "https://github.com/JonathanReeve/macro-etym"
+url: "https://macro-etym.org"
+abstract: >-
+  A computational literary analysis tool and web interface that quantifies the
+  etymological makeup of texts—tracing words through Wiktionary (Kaikki.org)
+  and Glottolog-CLDF phylogenies across configurable historical horizons and
+  taxonomic grouping levels to detect linguistic register and stylistic shifts.
+keywords:
+  - digital humanities
+  - computational literary analysis
+  - etymology
+  - stylistics
+  - natural language processing
+  - linguistics
+license: GPL-3.0-only
+version: "0.5.0"
+date-released: "2026-12-20"
+references:
+  - type: book-chapter
+    title: "A Macro-Etymological Analysis of James Joyce's A Portrait of the Artist as a Young Man"
+    authors:
+      - family-names: Reeve
+        given-names: Jonathan
+    collection-title: "Reading Modernism with Machines: Digital Humanities and Modernist Literature"
+    editors:
+      - family-names: Ross
+        given-names: Shawna
+      - family-names: "O'Sullivan"
+        given-names: James
+    publisher:
+      name: Palgrave Macmillan
+      city: London
+    year: 2016
+    start: 203
+    end: 222
+    doi: "10.1057/978-1-137-59569-0_9"
+  - type: conference-paper
+    title: "Macro-Etymological Textual Analysis: a Computational Application of Language History to Literary Criticism"
+    authors:
+      - family-names: Reeve
+        given-names: Jonathan
+    conference:
+      name: "Digital Humanities 2014 (DH2014)"
+      city: Lausanne
+      country: CH
+    year: 2014

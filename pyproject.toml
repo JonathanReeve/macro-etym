@@ -38,8 +38,9 @@ dependencies = [
 keywords = ["nlp", "text-analysis", "etymology"]
 
 [project.urls]
-"Homepage" = "https://github.com/JonathanReeve/macro-etym"
-"Download" = "https://github.com/JonathanReeve/macro-etym/tarball/0.1.2"
+"Homepage" = "https://macro-etym.org"
+"Repository" = "https://github.com/JonathanReeve/macro-etym"
+"Issues" = "https://github.com/JonathanReeve/macro-etym/issues"
 
 [project.scripts]
 macroetym = "macroetym.main:cli"

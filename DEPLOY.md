@@ -26,7 +26,7 @@ nix run github:serokell/deploy-rs -- .#corpus-db --skip-checks
 rsync -avh --delete ~/.local/share/macroetym/cache/ jon@corpus-db.org:/var/lib/macroetym/cache/
 ```
 
-> **Note for GitHub Actions CI:** Once `macro-etym`'s `next` branch is pushed to GitHub, switch `macro-etym.url` in `corpus-db/flake.nix` from `git+file:///home/jon/Programaroj/macro-etym` to `github:JonathanReeve/macro-etym/next` and run `nix flake update macro-etym`.
+> **Note for GitHub Actions CI:** Switch `macro-etym.url` in `corpus-db/flake.nix` from `git+file:///home/jon/Programaroj/macro-etym` to `github:JonathanReeve/macro-etym/main` and run `nix flake update macro-etym`. Also add the `@static_seo` Caddy block (`path /robots.txt /sitemap.xml` → `root * ${macroetymPkg}/share/macroetym` + `file_server`) from [`nix/host.nix`](nix/host.nix) to `corpus-db/nix/host.nix` so `https://macro-etym.org/robots.txt` and `https://macro-etym.org/sitemap.xml` are served directly by Caddy.
 
 ---
 

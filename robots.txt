@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /examples
+Disallow: /_stcore/
+Disallow: /component/
+Disallow: /media/
+Disallow: /stream
+
+# TDM-Reservation: 1 — bulk scraping for LLM training is prohibited.
+User-agent: GPTBot
+Disallow: /
+User-agent: CCBot
+Disallow: /
+User-agent: ClaudeBot
+Disallow: /
+User-agent: Google-Extended
+Disallow: /
+User-agent: Bytespider
+Disallow: /
+
+Sitemap: https://macro-etym.org/sitemap.xml

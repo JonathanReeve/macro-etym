@@ -58,6 +58,9 @@
               ./README.md
               ./LICENSE.txt
               ./MANIFEST.in
+              ./CITATION.cff
+              ./robots.txt
+              ./sitemap.xml
               ./macroetym
             ];
           };
@@ -115,6 +118,8 @@
               raise SystemExit(main())
               EOF
               chmod +x $out/bin/macroetym-web
+              install -Dm644 robots.txt $out/share/macroetym/robots.txt
+              install -Dm644 sitemap.xml $out/share/macroetym/sitemap.xml
             '';
 
             meta = with lib; {

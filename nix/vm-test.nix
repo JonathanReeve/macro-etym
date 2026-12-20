@@ -90,8 +90,17 @@ pkgs.testers.runNixOSTest {
         virtualHosts.":80" = {
           extraConfig = ''
             header {
+              TDM-Reservation "1"
               X-Content-Type-Options "nosniff"
               X-Frame-Options "SAMEORIGIN"
+            }
+
+            @static_seo {
+              path /robots.txt /sitemap.xml
+            }
+            handle @static_seo {
+              root * ${macroetymPkg}/share/macroetym
+              file_server
             }
 
             @probes {
@@ -126,11 +135,17 @@ pkgs.testers.runNixOSTest {
     home = server.succeed("cat /tmp/home.html")
     assert "Streamlit" in home or "_stcore" in home, home[:300]
 
-    # 3. Scanner probes return 404 immediately
+    # 3. robots.txt and sitemap.xml are served cleanly by Caddy
+    robots = server.succeed("curl -fsS http://127.0.0.1/robots.txt")
+    assert "User-agent: *" in robots and "Sitemap: https://macro-etym.org/sitemap.xml" in robots, robots
+    sitemap = server.succeed("curl -fsS http://127.0.0.1/sitemap.xml")
+    assert "https://macro-etym.org/about" in sitemap and "https://macro-etym.org/examples" in sitemap, sitemap
+
+    # 4. Scanner probes return 404 immediately
     code = server.succeed("curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/wp-admin.php")
     assert code.strip() == "404", code
 
-    # 4. Packaged CLI works offline with bundled SpaCy model against fixture DB
+    # 5. Packaged CLI works offline with bundled SpaCy model against fixture DB
     out = server.succeed(
         "MACROETYM_DB_PATH=${fixtureData}/etymology.sqlite "
         "MACROETYM_AUTO_DOWNLOAD_SPACY=0 "
