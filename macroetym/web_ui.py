@@ -196,11 +196,16 @@ def render_footer():
                 <strong>The Macro-Etymological Analyzer</strong> (<a href="https://macro-etym.org">macro-etym.org</a>)
                 · Built by <a href="https://jonreeve.com" target="_blank" rel="noopener">Jonathan Reeve</a>
                 · Licensed under <a href="https://github.com/JonathanReeve/macro-etym/blob/main/LICENSE.txt" target="_blank" rel="noopener">GPL-3.0</a>
+                <br/>
+                See an error? <a href="https://github.com/JonathanReeve/macro-etym/issues/new?labels=bug&amp;title=Error+report%3A+" target="_blank" rel="noopener">Open a bug issue</a> ·
+                Feature idea? <a href="https://github.com/JonathanReeve/macro-etym/issues/new?labels=enhancement&amp;title=Feature+idea%3A+" target="_blank" rel="noopener">Request a feature</a> ·
+                Or <a href="https://jonreeve.com" target="_blank" rel="noopener">get in touch</a>
             </div>
             <div>
-                <a href="https://github.com/JonathanReeve/macro-etym" target="_blank" rel="noopener">GitHub</a> ·
+                <a href="https://github.com/JonathanReeve/macro-etym" target="_blank" rel="noopener">GitHub Repo</a> ·
                 <a href="https://github.com/JonathanReeve/macro-etym/blob/main/CITATION.cff" target="_blank" rel="noopener">Cite</a> ·
                 <a href="https://corpus-db.org" target="_blank" rel="noopener">Corpus-DB</a> ·
+                <a href="https://open-bookshelves.org" target="_blank" rel="noopener">Open Bookshelves</a> ·
                 <a href="/robots.txt" target="_blank" rel="noopener">robots.txt</a>
             </div>
         </div>
