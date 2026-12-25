@@ -175,7 +175,8 @@ def inject_custom_css():
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
-            gap: 8px;
+            gap: 10px 18px;
+            line-height: 1.6;
         }
         .site-footer a {
             color: #475569;
@@ -184,6 +185,46 @@ def inject_custom_css():
         .site-footer a:hover {
             color: #1f77b4;
             text-decoration: underline;
+        }
+        @media (max-width: 768px) {
+            .block-container {
+                padding-top: 2.4rem !important;
+                padding-left: 1rem !important;
+                padding-right: 1rem !important;
+                padding-bottom: 2.5rem !important;
+            }
+            .step-container {
+                gap: 10px;
+                margin-top: 18px;
+                margin-bottom: 12px;
+            }
+            .step-badge {
+                width: 34px;
+                height: 34px;
+                font-size: 1.1rem;
+                flex-shrink: 0;
+            }
+            .step-title {
+                font-size: 1.12rem;
+                line-height: 1.25;
+            }
+            .cover-img {
+                height: 190px;
+            }
+            .book-title {
+                white-space: normal;
+                line-height: 1.28;
+            }
+            .demo-notice {
+                padding: 10px 12px;
+                font-size: 0.88rem;
+            }
+            .site-footer {
+                margin-top: 32px;
+                flex-direction: column;
+                gap: 10px;
+                font-size: 0.82rem;
+            }
         }
         </style>
     """, unsafe_allow_html=True)
